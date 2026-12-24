@@ -45,8 +45,13 @@ exportgraphics(fig, [exportName '.eps'], 'ContentType', 'vector');
 % exportgraphics(fig, [exportName '.png'], 'Resolution', 600);
 % print(fig, [exportName '.png'], '-dpng', '-r600');
 
-% ---- High-resolution TIFF (600 dpi) ----
-exportgraphics(fig, [exportName '.tiff'], 'Resolution', 600);
+% ---- High-resolution TIFF (up to 600 dpi) ----
+% MATLAB draws large images in blocks of 4000 pixels and can cut an axis label at a block edge (1.5 became "1.").
+% So use the highest resolution, up to 600 dpi, that keeps the full figure within 4000 pixels.
+figurePixels   = getpixelposition(fig);                       % [left bottom width height] of the figure in pixels
+screenDPI      = get(groot, 'ScreenPixelsPerInch');
+tiffResolution = min(600, floor(4000 * screenDPI / max(figurePixels(3:4))));
+exportgraphics(fig, [exportName '.tiff'], 'Resolution', tiffResolution);
 % print(fig, [exportName '.tiff'], '-dtiff', '-r600');
 
 % ---- EMF (Word/PowerPoint vector) ----

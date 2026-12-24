@@ -23,7 +23,8 @@
 %
 % -------------------
 function [plotArrayAndBaseShearArray, mu_T] = PlotPushover(analysisType, eqNumber, saTOneForRun, plotRoofDriftRatio, ...
-    maxNumPoints, markerType, lineWidth, determinePeriodBasedDuctility, SPO_index)
+    maxNumPoints, markerType, lineWidth, determinePeriodBasedDuctility, SPO_index, plotCutRatio)
+if nargin < 10, plotCutRatio = 0; end   % (30-Nov-2026, sks) 0 = full curve; e.g. 0.7 = curve drawn until V drops to 0.7 Vmax after its peak
 
 % on many occasions, I call this function with single expected output. Doing so will return only plotArrayAndBaseShearArraym, which is acceptable behavior. 
 global figureh
@@ -80,6 +81,16 @@ end
                 
 %     offsetOfBaseShear = interp1(nodeDisplArray, baseShearArray, 0); 
     baseShearArray = baseShearArray - offsetOfBaseShear; 
+
+    % (30-Nov-2026, sks) drop post-collapse points: once V first falls to <= 0 after the frame has started to carry
+    % lateral load, it has no lateral strength left; later OpenSees steps (negative or spurious huge V, e.g. ID46053
+    % Linear with maxPushoverDisp 2500 mm) are not physical. Affects Vmax, mu_T, the plot and the saved curve.
+    firstLoadedIndex = find(baseShearArray > 0, 1);
+    collapseIndex    = find(baseShearArray(firstLoadedIndex:end) <= 0, 1) + firstLoadedIndex - 1;
+    if ~isempty(collapseIndex)
+        nodeDisplArray = nodeDisplArray(1:collapseIndex);
+        baseShearArray = baseShearArray(1:collapseIndex);
+    end
     
     % Adjust for there not being the same number of data points in each column and for the numDataPoint inputted possible being higher than the actual number.
     length1 = length(nodeDisplArray);
@@ -102,8 +113,23 @@ end
         plotArray = nodeDisplArray;
     end
 
+    % (30-Nov-2026, sks) arrays to DRAW: cut where V drops to plotCutRatio x Vmax after the peak (last point interpolated
+    % exactly at that level); plotArrayAndBaseShearArray and mu_T below still use the full curve
+    plotArrayToDraw = plotArray(1:numDataPointsUsed);
+    baseShearToDraw = baseShearArray(1:numDataPointsUsed);
+    if plotCutRatio > 0
+        [peakBaseShear, peakIndex] = max(baseShearToDraw);
+        cutLevel = plotCutRatio * peakBaseShear;
+        cutIndex = find(baseShearToDraw(peakIndex:end) < cutLevel, 1) + peakIndex - 1;   % first point below the cut level, after the peak
+        if ~isempty(cutIndex)
+            driftAtCut = interp1(baseShearToDraw([cutIndex-1, cutIndex]), plotArrayToDraw([cutIndex-1, cutIndex]), cutLevel);
+            plotArrayToDraw = [plotArrayToDraw(1:cutIndex-1); driftAtCut];
+            baseShearToDraw = [baseShearToDraw(1:cutIndex-1); cutLevel];
+        end
+    end
+
     %normBaseShear = baseShearArray(1:numDataPointsUsed) / 281.0;
-    figureh = plot(plotArray(1:numDataPointsUsed), baseShearArray(1:numDataPointsUsed), markerType, 'LineWidth', lineWidth);
+    figureh = plot(plotArrayToDraw, baseShearToDraw, markerType, 'LineWidth', lineWidth);
     
     plotArrayAndBaseShearArray = [plotArray, baseShearArray];
     
@@ -112,7 +138,7 @@ end
     
     % Change the x-axes to be good
         % Find what maximum drift to use for the x-axis scale (just rounding)
-        maxX = max(plotArray(1:numDataPointsUsed)) + 0.01;
+        maxX = max(plotArrayToDraw) + 0.01;
         remainder = mod(maxX, 0.01);
         maxX = maxX - remainder;
         % Max shear - rounding to 100
@@ -142,16 +168,16 @@ if(determinePeriodBasedDuctility == 1)
 
 
         % plotting the pushover curve
-        plot(defoVec, BS, markerType, 'LineWidth',2.0); 
+        plot(plotArrayToDraw, baseShearToDraw, markerType, 'LineWidth',2.0); 
         yLimForPlot = (round((V_max * 1.2) / 10) + 1) * 10;
-        axis([0 max(defoVec)+5 0 yLimForPlot]); grid on; hold on;
+        axis([0 max(plotArrayToDraw)+5 0 yLimForPlot]); grid on; hold on;
         title('Pushover Curve', 'Interpreter', 'latex');
         ylabel('Base Shear (kN)', 'Interpreter', 'latex');
         xlabel('Roof displacement (mm)', 'Interpreter', 'latex');
 
         % drawing the line at base sear = V_max and at 80% of V_max
-        plot(defoVec, BS_max, markerTypeForVmax, 'LineWidth',2.0); 
-        plot(defoVec, 0.8*BS_max, markerTypeForVmax, 'LineWidth',2.0);
+        plot([0 max(plotArrayToDraw)], [V_max V_max], markerTypeForVmax, 'LineWidth',2.0); 
+        plot([0 max(plotArrayToDraw)], 0.8*[V_max V_max], markerTypeForVmax, 'LineWidth',2.0);
         str = sprintf('$V_{\\mathrm{max}} = %.2f$', V_max);
         text(0 + 1, V_max + 15, str, 'FontSize', textFontSize, 'rotation', 0, 'Interpreter', 'latex');
         str0 = sprintf('$0.8\\,V_{\\mathrm{max}} = %.2f$', 0.8*V_max);
@@ -192,17 +218,17 @@ if(determinePeriodBasedDuctility == 1)
         BS_max = V_max*ones(length(defoVec),1);
 
         % plotting the pushover curve
-        plot(defoVec, BS, markerType, 'LineWidth',2.0); 
+        plot(plotArrayToDraw, baseShearToDraw, markerType, 'LineWidth',2.0); 
         yLimForPlot = (round((V_max * 1.2) / 10) + 1) * 10;
-        axis([0 max(defoVec)*1.10 0 yLimForPlot]); grid on; hold on;
+        axis([0 max(plotArrayToDraw)*1.10 0 yLimForPlot]); grid on; hold on;
         
         title('Pushover Curve', 'Interpreter', 'latex');
         ylabel('Base Shear (kN)', 'Interpreter', 'latex');
         xlabel('Roof Drift Ratio', 'Interpreter', 'latex');
         
         % drawing the line at base sear = V_max and at 80% of V_max
-        plot(defoVec, BS_max, markerTypeForVmax, 'LineWidth',2.0); 
-        plot(defoVec, 0.8 * BS_max, markerTypeForVmax, 'LineWidth',2.0);
+        plot([0 max(plotArrayToDraw)], [V_max V_max], markerTypeForVmax, 'LineWidth',2.0); 
+        plot([0 max(plotArrayToDraw)], 0.8*[V_max V_max], markerTypeForVmax, 'LineWidth',2.0);
         str = sprintf('$V_{\\mathrm{max}} = %.2f$', V_max);
         text(0.0001, V_max * 1.05, str, 'FontSize', textFontSize, 'rotation', 0, 'Interpreter', 'latex');
         

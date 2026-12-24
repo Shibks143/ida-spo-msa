@@ -16,14 +16,14 @@ switch buildingID
     case '46053v02'
         modelFolder = 'E:\StaticDynamicAnalysis\ida-spo-msa\Models\ID46053_R5_5Story_v.02';
         analysisTypeFolder = 'E:\StaticDynamicAnalysis\ida-spo-msa\Output\(ID46053_R5_5Story_v.02)_(AllVar)_(0.00)_(clough)';
-        VBAfileNameWithLocation = 'E:\StaticDynamicAnalysis\ida-spo-msa\Models\VBA_MODEL_FILES\46053v05_20260313General Excel Sheet-v23.xlsm';
+        VBAfileNameWithLocation = 'E:\StaticDynamicAnalysis\ida-spo-msa\Models\VBA_MODEL_FILES\46053v04_20260313General Excel Sheet-v23.xlsm';
         designR = 5;
 
     
     case '35053v02'
         modelFolder = 'E:\StaticDynamicAnalysis\ida-spo-msa\Models\ID35053_R5_5Story_v.02';
         analysisTypeFolder = 'E:\StaticDynamicAnalysis\ida-spo-msa\Output\(ID35053_R5_5Story_v.02)_(AllVar)_(0.00)_(clough)';
-        VBAfileNameWithLocation = 'E:\StaticDynamicAnalysis\ida-spo-msa\Models\VBA_MODEL_FILES\35053v05_20260313General Excel Sheet 2016.xlsm';
+        VBAfileNameWithLocation = 'E:\StaticDynamicAnalysis\ida-spo-msa\Models\VBA_MODEL_FILES\35053v03_20260313General Excel Sheet-v23.xlsm';
         designR = 5;
 
 

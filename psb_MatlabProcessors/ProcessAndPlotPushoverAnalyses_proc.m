@@ -6,11 +6,12 @@
 % Date Written: 6-29-06
 % -------------------
 function [plotArrayAndBaseShearArray, mu_T] = ProcessAndPlotPushoverAnalyses_proc(analysisType_forPO, isProcessPOAnalysis, poModelType, saTOneForRun_PO, eqNumber_PO, isPlotPO, ...
-    plotRoofDriftRatio, maxNumPoints, markerType_PO, lineWidth_PO, isPlotStoryPO, storyNumLIST, isPlotPOMaxDriftLevel, determinePeriodBasedDuctility, SPO_index)
+    plotRoofDriftRatio, maxNumPoints, markerType_PO, lineWidth_PO, isPlotStoryPO, storyNumLIST, isPlotPOMaxDriftLevel, determinePeriodBasedDuctility, SPO_index, plotCutRatio)
 
 if nargin == 14
     SPO_index = -999;
 end
+if nargin < 16, plotCutRatio = 0; end   % (30-Nov-2026, sks) passed to PlotPushover: 0 = full curve
 % on many occasions, I call this function with single expected output. Doing so will return only plotArrayAndBaseShearArraym, which is acceptable behavior. 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -39,7 +40,7 @@ end
     if(isPlotPO == 1)
         figure(figNum);
     %   plotArrayAndBaseShearArray = PlotPushover(analysisType_forPO, eqNumber_PO, saTOneForRun_PO, plotRoofDriftRatio, maxNumPoints, markerType_PO, lineWidth_PO, determinePeriodBasedDuctility);
-        [plotArrayAndBaseShearArray, mu_T] = PlotPushover(analysisType_forPO, eqNumber_PO, saTOneForRun_PO, plotRoofDriftRatio, maxNumPoints, markerType_PO, lineWidth_PO, determinePeriodBasedDuctility, SPO_index);
+        [plotArrayAndBaseShearArray, mu_T] = PlotPushover(analysisType_forPO, eqNumber_PO, saTOneForRun_PO, plotRoofDriftRatio, maxNumPoints, markerType_PO, lineWidth_PO, determinePeriodBasedDuctility, SPO_index, plotCutRatio);
         % on many occasions, I call this function with single expected output. Doing so will return only plotArrayAndBaseShearArraym, which is acceptable behavior. 
         disp('Plot Pushover - DONE')
         figNum = figNum + 1;

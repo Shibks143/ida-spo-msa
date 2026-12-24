@@ -71,8 +71,8 @@ xlabel('Period, $ T $ (s)', 'Interpreter','latex');
 ylabel('$\mu_{Sa(T)} $ (g)', 'Interpreter','latex');
 %     legh = legend([h881, h882], {'exp(target mean ln Sa)','exp(selected mean lnSa)'});
 legend(plotHandleMedian, strForLegendMean, 'location', 'southwest');
-title('Target and selected median Sa');
-figureFormatScript_forReport
+% title('Target and selected median Sa');
+step3b_sks_figureFormat('powerpoint')
 
 figure(77)
 xlim([min(PerTgt) max(PerTgt)]); ylim([0, 0.7]);
@@ -80,7 +80,7 @@ xlabel('Period, $ T $ (s)', 'Interpreter','latex');
 ylabel('$\sigma_{\ln Sa(T)}$', 'Interpreter','latex');
 %     legh = legend([h771, h772], {'Target $\sigma_{\ln Sa}$','Selected $\sigma_{\ln Sa}$'}, 'Interpreter','latex');
 legend(plotHandlecov, strForLegendcov, 'location', 'southwest');
-title('Target and selected \sigma(lnSa)');
-sks_figureFormat('powerpoint')
+% title('Target and selected $\sigma(\ln S_a)$', 'Interpreter', 'latex');
+step3b_sks_figureFormat('powerpoint')
 
 % figureFormatScript_forReport

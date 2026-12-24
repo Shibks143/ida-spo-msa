@@ -142,6 +142,7 @@ mag = []; Rjb = []; closest_D = []; Vs30_rec = [];
 GMSelectionInputs.NGA_W2.forbiddenRecs = [];
 GMSelectionInputs.KiK_NET.forbiddenRecs = [];
 
+
 for i = 1:size(databaseLIST, 1)
     tectonic = tectonicLIST{i, 1};
     databaseToUse = databaseLIST{i, 1}; nGM = nGMLIST(i, 1);
@@ -180,12 +181,22 @@ for i = 1:size(databaseLIST, 1)
     GMSelectionInputs.T_range = T_range; 
     GMSelectionInputs.databaseToUse = databaseToUse;
 
-%% find eps_bar; assign it to inputs and pass on to selection function  
-    eps_bar = step2_compareMeanValsAndFindEps_v2(GMSelectionInputs);
+%% find eps_bar; assign it to inputs and pass on to selection function 
+    % eps_bar = step2_compareMeanValsAndFindEps_v2(GMSelectionInputs);
+
+    [epsilonBarText, eps_bar] = evalc('step2_compareMeanValsAndFindEps_v2(GMSelectionInputs)'); % capture the printed epsilon_bar table
+    fprintf('%s', epsilonBarText); % still show it in the command window
     
     GMSelectionInputs.eps_bar = eps_bar; 
 %% execute ground motion selection function
     selectedRecords = step3_Select_GMs_Baker_NGA_KiK(GMSelectionInputs);
+
+    % save the epsilon_bar table of all GMPMs in the results folder
+    epsilonBarFile = fullfile(dirNameForSaving, ['epsilon_bar_' outputFile]);
+    fileID = fopen(epsilonBarFile, 'w');
+    fprintf(fileID, '%s', epsilonBarText);
+    fclose(fileID);
+    fprintf('epsilon_bar table stored as %s \n', fullfile(pwd, epsilonBarFile));
 
     % for multiple tectonics, update forbiddenRecs before next selection
     switch databaseToUse
@@ -232,15 +243,14 @@ end
     step10b_plotMeanSigmaCombined(selectedRecordsComb, isEqualM_R_tuple);
   
 
-% save combine figures for the app
-cd(dirCombined);
+% save combined figures in the Summary folder
 
 figure(99);
-sks_figureExport('1_AllRecordsSa');
+step3b_sks_figureExport(fullfile(dirCombined, '1_AllRecordsSa'));
 figure(88);
-sks_figureExport('2_recordsMedian');
+step3b_sks_figureExport(fullfile(dirCombined, '2_recordsMedian'));
 figure(77);
-sks_figureExport('3_recordsSigma');
+step3b_sks_figureExport(fullfile(dirCombined, '3_recordsSigma'));
 
 
 % send some info for the app

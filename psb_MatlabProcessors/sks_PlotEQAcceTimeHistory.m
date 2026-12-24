@@ -34,7 +34,7 @@ clc; clear; close all; tic
 %% ████████████████████  BLOCK 1 — ONLY TWO SWITCHES  █████████████████████
 
 siteBlock = 'Guw_BCH16';                    % Guw_BCH16, Guw_CY14, Guw_ASK14   % <── SWITCH 1: site + GMM tag
-runMode   = 'scale_and_plot_original';     % <── SWITCH 2: see table above
+runMode   = 'plot_original_unscaled';     % <── SWITCH 2: see table above
 execMode  = 'compareOnly';                        % 'full'        → Blocks 1–11
                                            % 'compareOnly' → Blocks 1–7, then 11
 

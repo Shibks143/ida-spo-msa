@@ -79,7 +79,15 @@ for analysisTypeNum = 1:length(analysisTypeLIST)
             % sks_ProcSingleRun NOT called for bad runs, same as IDA
             if (isCollapsedForEachRun(saIndex) == 0) && ...
                (isSingularForEachRun(saIndex) == 1 || isNonConvForEachRun(saIndex) == 1)
-               
+                % Run did not converge: keep an empty (NaN) entry so that every stripe keeps its position in the lists
+                saLevelsForMSAPlotLIST(1, end+1)           = currentSaLevel;
+                maxDriftRatioForPlotLIST(1, end+1)         = NaN;
+                maxResidualDriftRatioForPlotLIST(1, end+1) = NaN;
+                maxPFAForPlotLIST(1, end+1)                = NaN;
+                isNonConvLIST(1, end+1)                    = isNonConvForEachRun(saIndex);
+                isSingularLIST(1, end+1)                   = isSingularForEachRun(saIndex);
+                isCollapsedLIST(1, end+1)                  = 0;
+
             else
                 % Process this single run — matches IDA's sks_ProcSingleRun call
                 % Residual drift and PFA not in analysis file — computed here

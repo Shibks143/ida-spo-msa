@@ -1,4 +1,4 @@
-function [overstrengthLIST, normalizedCurveLIST] = sks_plotCombinedPushover(fileNameLIST, pushoverCurveLIST, baseShearDivisorLIST, plotRoofDriftRatio, lineWidth_PO, exportName, designCoeffLIST)
+function [overstrengthLIST, normalizedCurveLIST] = sks_plotCombinedPushover(fileNameLIST, pushoverCurveLIST, baseShearDivisorLIST, plotRoofDriftRatio, lineWidth_PO, exportName, designCoeffLIST, plotCutRatio)
 % ===============================================
 % (21-Nov-2026) Shivakumar K S, IIT Madras
 % Combined pushover curves of all buildings, with two legends:
@@ -17,6 +17,7 @@ function [overstrengthLIST, normalizedCurveLIST] = sks_plotCombinedPushover(file
 % ===============================================
 
 if nargin < 7, designCoeffLIST = []; end
+if nargin < 8, plotCutRatio = 0; end   % (29-Nov-2026, sks) 0 = full curves; e.g. 0.6 = each curve shown until V drops to 0.6 Vmax after its peak
 
 % ---- one panel (numeric inputs) or several side-by-side panels (cell inputs) ----
 if iscell(baseShearDivisorLIST)
@@ -48,7 +49,7 @@ legendDataLIST = cell(numPanels, 1);
 for panelIndex = 1:numPanels
     panelAxesLIST(panelIndex) = subplot(1, numPanels, panelIndex);
     [overstrengthPanel, normalizedCurvePanel, legendDataLIST{panelIndex}] = drawPushoverPanel(panelAxesLIST(panelIndex), ...
-        fileNameLIST, pushoverCurveLIST, divisorPanelLIST{panelIndex}, designCoeffPanelLIST{panelIndex}, plotRoofDriftRatio, lineWidth_PO);
+        fileNameLIST, pushoverCurveLIST, divisorPanelLIST{panelIndex}, designCoeffPanelLIST{panelIndex}, plotRoofDriftRatio, lineWidth_PO, plotCutRatio);
     if panelIndex == 1
         overstrengthLIST    = overstrengthPanel;
         normalizedCurveLIST = normalizedCurvePanel;
@@ -70,7 +71,7 @@ end
 
 
 %% ========================================================================
-function [overstrengthLIST, normalizedCurveLIST, legendData] = drawPushoverPanel(mainAxes, fileNameLIST, pushoverCurveLIST, baseShearDivisorLIST, designCoeffLIST, plotRoofDriftRatio, lineWidth_PO)
+function [overstrengthLIST, normalizedCurveLIST, legendData] = drawPushoverPanel(mainAxes, fileNameLIST, pushoverCurveLIST, baseShearDivisorLIST, designCoeffLIST, plotRoofDriftRatio, lineWidth_PO, plotCutRatio)
 % Draws all pushover curves of one panel (no legends; see addStandardLegends)
 
 isNormalized       = ~isempty(baseShearDivisorLIST);
@@ -98,8 +99,8 @@ lineStyleProposed = '-';            % Proposed Standard ('--' for dashed)
 
 % ---- plot settings ----
 roofDriftLimit        = 0.09;       % x-axis upper limit (roof drift ratio)
-baseShearLimit        = 5000;       % y-axis upper limit, V (kN)
-normalizedLimit       = 4.0;        % y-axis upper limit, V / Vb,2D
+baseShearLimit        = 5500;       % y-axis upper limit, V (kN)
+normalizedLimit       = 3.0;        % y-axis upper limit, V / Vb,2D
 weightNormalizedLimit = 0.40;       % y-axis upper limit, V / W,2D
 legendFontSize        = 12;         % font size for both legends (text and title)
 
@@ -129,6 +130,11 @@ for buildingIndex = 1:numBuildings
         normalizedCurveLIST{buildingIndex} = [roofDeformation, baseShear, baseShearToPlot];
     else
         baseShearToPlot = baseShear;                                             % V (kN)
+    end
+
+    % (29-Nov-2026, sks) draw each curve only until V drops to plotCutRatio x Vmax after its peak (Omega above uses the full curve)
+    if plotCutRatio > 0
+        [roofDeformation, baseShearToPlot] = cutCurveAfterPeak(roofDeformation, baseShearToPlot, plotCutRatio);
     end
 
     [is2016, storyIndex2016]         = ismember(buildingName, designs2016LIST);
@@ -230,4 +236,20 @@ legendProposed.Title.String   = 'Designs as per Proposed Standard';
 legendProposed.Title.FontSize = legendData.fontSize;
 legendProposed.FontName       = legend2016.FontName;   % match the 2016 legend's font
 
+end
+
+
+%% ========================================================================
+function [roofDeformation, baseShearToPlot] = cutCurveAfterPeak(roofDeformation, baseShearToPlot, plotCutRatio)
+% (29-Nov-2026, sks) keeps the curve up to the first point after the peak where V drops below plotCutRatio x Vmax;
+% the last point is interpolated to lie exactly at plotCutRatio x Vmax (for plotting only)
+[peakBaseShear, peakIndex] = max(baseShearToPlot);
+cutLevel = plotCutRatio * peakBaseShear;
+cutIndex = find(baseShearToPlot(peakIndex:end) < cutLevel, 1) + peakIndex - 1;   % first point below the cut level, after the peak
+if isempty(cutIndex)
+    return;   % curve never drops to the cut level: keep it all
+end
+driftAtCut = interp1(baseShearToPlot([cutIndex-1, cutIndex]), roofDeformation([cutIndex-1, cutIndex]), cutLevel);
+roofDeformation = [roofDeformation(1:cutIndex-1); driftAtCut];
+baseShearToPlot = [baseShearToPlot(1:cutIndex-1); cutLevel];
 end

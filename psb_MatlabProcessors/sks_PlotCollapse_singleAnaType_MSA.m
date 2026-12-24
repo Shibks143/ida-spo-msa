@@ -134,11 +134,11 @@ for eqInd = 1:length(eqNumberLIST)
 
     if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_Sigma') || strcmp(plotType, 'MIDR_PDF')
         load(loadFile, ...
-            'periodUsedForScalingGroundMotions', 'maxDriftForEachRun', ...
+            'periodUsedForScalingGroundMotions', 'maxDriftForEachRun', 'minDriftForEachRun', ...
             'saLevelForEachRun', 'isCollapsedForEachRun', ...
             'isSingularForEachRun', 'isNonConvForEachRun', ...
             'numSaLevels', 'minStoryDriftRatioForCollapseMATLAB');
-        maxDriftRatioForPlotPROCLIST = maxDriftForEachRun * 100;
+        maxDriftRatioForPlotPROCLIST = max(abs(maxDriftForEachRun), abs(minDriftForEachRun)) * 100;   % peak drift in either direction
 
     elseif strcmp(plotType, 'RDR_PDF')
         load(loadFile, ...
@@ -306,7 +306,7 @@ plot(allEdpForMSAPlot, allSaLevelsForMSAPlot, 'o', ...
 % AXIS LABELS
 % ======================================
 if isConvertToSaKircher == 0
-    yLabelStr = sprintf('$\\mathrm{Sa_{geoM}(T=%.2f\\,s)\\,(g)}$', ...
+    yLabelStr = sprintf('$\\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{%s} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', msaInputs.periodSymbolForPlots, ...
         periodUsedForScalingGroundMotions);
 else
     DefineSaKircherOverSaGeoMeanValues
@@ -345,7 +345,7 @@ uniqueCollapseSaVals = unique(collapseSaLevels);
 if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_Sigma') || strcmp(plotType, 'MIDR_PDF')
     collapseDriftThreshold = msaInputs.collapseDriftThreshold * 100;
     % collapseDriftThreshold = minStoryDriftRatioForCollapseMATLAB * 100;
-    dx = 0.02 * collapseDriftThreshold;
+    dx = 0.016 * collapseDriftThreshold;   % spacing of the red dots, no overlap with MarkerSize 5
 
     if ~isempty(collapseSaLevels)
         [~,~,cidx] = unique(collapseSaLevels);
@@ -358,10 +358,11 @@ if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_Sigma') || strcmp(plotType
     xline(collapseDriftThreshold, '--', 'LineWidth', 1.2, 'Color', 'k');
 
     ax = gca;
-    xt = sort(unique([0:1:collapseDriftThreshold, collapseDriftThreshold]));
+    xt = sort(unique([0:2:collapseDriftThreshold, collapseDriftThreshold]));   % drift labels every 2%
     ax.XTick      = sort(xt);
     ax.XTickLabel = compose('%.0f', ax.XTick);
-    yticks(0:0.5:ax.YLim(2));
+    if ax.YLim(2) <= 0.8, saTickStep = 0.1; else, saTickStep = 0.2; end   % finer Sa labels for long-period buildings
+    yticks(0:saTickStep:ax.YLim(2));
 
     xRight = ax.XLim(2);
     for k = 1:length(uniqueCollapseSaVals)
@@ -377,12 +378,16 @@ if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_Sigma') || strcmp(plotType
     end  % end for k
 
 else
-    if ~isempty(allEdpForMSAPlot)
-        xlim([0, max(allEdpForMSAPlot) * 1.2]);
-    end
-    ax     = gca;
-    dx     = ax.XLim(2) * 0.02;
-    yticks(0:0.5:ax.YLim(2));
+    % Red dots are stacked to the right of the largest blue dot and the highest limit state, so they never overlap
+    if strcmp(plotType, 'RDR_PDF'), highestLevel = max(msaInputs.rdrLevels) * 100; else, highestLevel = max(msaInputs.pfaLevels); end
+    largestEdp = max([allEdpForMSAPlot; highestLevel]);
+    maxStack   = max([0; arrayfun(@(sa) sum(abs(collapseSaLevels - sa) < tol), uniqueCollapseSaVals)]);
+    dx         = 0.016 * largestEdp;   % spacing of the red dots, no overlap with MarkerSize 5
+    xlim([0, (largestEdp + (maxStack + 1) * dx) * 1.05]);
+    ax         = gca;
+    ax.XTick   = ax.XTick(ax.XTick <= largestEdp);   % no response values under the red dots
+    if ax.YLim(2) <= 0.8, saTickStep = 0.1; else, saTickStep = 0.2; end   % finer Sa labels for long-period buildings
+    yticks(0:saTickStep:ax.YLim(2));
     xRight = ax.XLim(2);
 
     for k = 1:length(uniqueCollapseSaVals)
@@ -498,31 +503,24 @@ if strcmp(plotType, 'MIDR_PDF') || strcmp(plotType, 'RDR_PDF') || strcmp(plotTyp
               1.00 0.00 0.00];
 
     ax          = gca;
-    scaleFactor = ax.XLim(2) * 0.06;
+    % Fitted median and beta of each limit state, saved by sks_ProcessFragilityParams_MSA
+    demandName  = lower(strrep(plotType, '_PDF', ''));   % 'midr', 'rdr' or 'pfa'
+    fragParams  = load(fullfile(saveDir, sprintf('DATA_FragilityParams_SaGeoMean_%s.mat', msaInputs.eqListForCollapseMSAs_Name)));
+    thetaFitted = fragParams.([demandName 'ThetaAllComp']);
+    betaFitted  = fragParams.([demandName 'BetaAllComp']);
+    gapToPreviousLevel = diff([0, edpLevelsForPDF(:)']);
     hPdfLines   = gobjects(length(edpLevelsForPDF), 1);
 
     for edpIdx = 1:length(edpLevelsForPDF)
         targetEdpLevel     = edpLevelsForPDF(edpIdx);
-        saAtTargetEdpLevel = [];
+        scaleFactor        = min(ax.XLim(2) * 0.06, 0.8 * gapToPreviousLevel(edpIdx));   % width of the bell curve
 
-        uniqueSaStripes = unique([allSaLevelsForMSAPlot; collapseSaLevels]);
-
-        for stripeIdx = 1:length(uniqueSaStripes)
-            currentSa       = uniqueSaStripes(stripeIdx);
-            idxStripe       = abs(allSaLevelsForMSAPlot - currentSa) < tol;
-            edpAtThisStripe = allEdpForMSAPlot(idxStripe);
-            if ~isempty(edpAtThisStripe) && median(edpAtThisStripe) >= targetEdpLevel
-                saAtTargetEdpLevel = [saAtTargetEdpLevel; ...
-                    repmat(currentSa, sum(idxStripe), 1)];
-            end
-        end  % end for stripeIdx
-
-        if numel(saAtTargetEdpLevel) < 2
-            continue;
+        if isnan(thetaFitted(edpIdx)) || isnan(betaFitted(edpIdx))
+            continue;   % no fit for this limit state
         end
 
-        muLn    = mean(log(saAtTargetEdpLevel));
-        sigmaLn = std(log(saAtTargetEdpLevel));
+        muLn    = log(thetaFitted(edpIdx));
+        sigmaLn = betaFitted(edpIdx);
         Sa16    = exp(muLn - sigmaLn);
         Sa50    = exp(muLn);
         Sa84    = exp(muLn + sigmaLn);
@@ -653,11 +651,11 @@ for eqNum = 1:2:length(eqNumberLIST)
     % Load component 1
     if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_Sigma') || strcmp(plotType, 'MIDR_PDF')
         load(loadFile1, ...
-            'periodUsedForScalingGroundMotions', 'maxDriftForEachRun', ...
+            'periodUsedForScalingGroundMotions', 'maxDriftForEachRun', 'minDriftForEachRun', ...
             'saLevelForEachRun', 'isCollapsedForEachRun', ...
             'isSingularForEachRun', 'isNonConvForEachRun', ...
             'numSaLevels', 'minStoryDriftRatioForCollapseMATLAB');
-        maxDriftRatioForPlotPROCLISTC1 = maxDriftForEachRun * 100;
+        maxDriftRatioForPlotPROCLISTC1 = max(abs(maxDriftForEachRun), abs(minDriftForEachRun)) * 100;   % peak drift in either direction
 
     elseif strcmp(plotType, 'RDR_PDF')
         load(loadFile1, ...
@@ -698,9 +696,9 @@ for eqNum = 1:2:length(eqNumberLIST)
     % Load component 2
     if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_Sigma') || strcmp(plotType, 'MIDR_PDF')
         load(loadFile2, ...
-            'maxDriftForEachRun', 'saLevelForEachRun', 'isCollapsedForEachRun', ...
+            'maxDriftForEachRun', 'minDriftForEachRun', 'saLevelForEachRun', 'isCollapsedForEachRun', ...
             'isSingularForEachRun', 'isNonConvForEachRun', 'numSaLevels');
-        maxDriftRatioForPlotPROCLISTC2 = maxDriftForEachRun * 100;
+        maxDriftRatioForPlotPROCLISTC2 = max(abs(maxDriftForEachRun), abs(minDriftForEachRun)) * 100;   % peak drift in either direction
 
     elseif strcmp(plotType, 'RDR_PDF')
         load(loadFile2, ...
@@ -890,7 +888,7 @@ plot(allEdpForMSAPlot_control, allSaLevelsForMSAPlot_control, 'o', ...
 % AXIS LABELS
 % ======================================
 if isConvertToSaKircher == 0
-    yLabelStr = sprintf('$\\mathrm{Sa_{geoM}(T=%.2f\\,s)\\,(g)}$', ...
+    yLabelStr = sprintf('$\\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{%s} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', msaInputs.periodSymbolForPlots, ...
         periodUsedForScalingGroundMotions);
 else
     DefineSaKircherOverSaGeoMeanValues
@@ -929,7 +927,7 @@ uniqueCollapseSaVals_control = unique(collapseSaLevels_control);
 if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_Sigma') || strcmp(plotType, 'MIDR_PDF')
     collapseDriftThreshold = msaInputs.collapseDriftThreshold * 100;
     % collapseDriftThreshold = minStoryDriftRatioForCollapseMATLAB * 100;
-    dx = 0.02 * collapseDriftThreshold;
+    dx = 0.016 * collapseDriftThreshold;   % spacing of the red dots, no overlap with MarkerSize 5
 
     if ~isempty(collapseSaLevels_control)
         [~,~,cidx] = unique(collapseSaLevels_control);
@@ -942,10 +940,11 @@ if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_Sigma') || strcmp(plotType
     xline(collapseDriftThreshold, '--', 'LineWidth', 1.2, 'Color', 'k');
 
     ax = gca;
-    xt = sort(unique([0:1:collapseDriftThreshold, collapseDriftThreshold]));
+    xt = sort(unique([0:2:collapseDriftThreshold, collapseDriftThreshold]));   % drift labels every 2%
     ax.XTick      = sort(xt);
     ax.XTickLabel = compose('%.0f', ax.XTick);
-    yticks(0:0.5:ax.YLim(2));
+    if ax.YLim(2) <= 0.8, saTickStep = 0.1; else, saTickStep = 0.2; end   % finer Sa labels for long-period buildings
+    yticks(0:saTickStep:ax.YLim(2));
 
     xRight = ax.XLim(2);
     for k = 1:length(uniqueCollapseSaVals_control)
@@ -961,12 +960,16 @@ if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_Sigma') || strcmp(plotType
     end  % end for k
 
 else
-    if ~isempty(allEdpForMSAPlot_control)
-        xlim([0, max(allEdpForMSAPlot_control) * 1.2]);
-    end
-    ax     = gca;
-    dx     = ax.XLim(2) * 0.02;
-    yticks(0:0.5:ax.YLim(2));
+    % Red dots are stacked to the right of the largest blue dot and the highest limit state, so they never overlap
+    if strcmp(plotType, 'RDR_PDF'), highestLevel = max(msaInputs.rdrLevels) * 100; else, highestLevel = max(msaInputs.pfaLevels); end
+    largestEdp = max([allEdpForMSAPlot_control; highestLevel]);
+    maxStack   = max([0; arrayfun(@(sa) sum(abs(collapseSaLevels_control - sa) < tol), uniqueCollapseSaVals_control)]);
+    dx         = 0.016 * largestEdp;   % spacing of the red dots, no overlap with MarkerSize 5
+    xlim([0, (largestEdp + (maxStack + 1) * dx) * 1.05]);
+    ax         = gca;
+    ax.XTick   = ax.XTick(ax.XTick <= largestEdp);   % no response values under the red dots
+    if ax.YLim(2) <= 0.8, saTickStep = 0.1; else, saTickStep = 0.2; end   % finer Sa labels for long-period buildings
+    yticks(0:saTickStep:ax.YLim(2));
     xRight = ax.XLim(2);
 
     for k = 1:length(uniqueCollapseSaVals_control)
@@ -1082,32 +1085,24 @@ if strcmp(plotType, 'MIDR_PDF') || strcmp(plotType, 'RDR_PDF') || strcmp(plotTyp
               1.00 0.00 0.00];
 
     ax          = gca;
-    scaleFactor = ax.XLim(2) * 0.06;
+    % Fitted median and beta of each limit state, saved by sks_ProcessFragilityParams_MSA
+    demandName  = lower(strrep(plotType, '_PDF', ''));   % 'midr', 'rdr' or 'pfa'
+    fragParams  = load(fullfile(saveDir, sprintf('DATA_FragilityParams_SaGeoMean_%s.mat', msaInputs.eqListForCollapseMSAs_Name)));
+    thetaFitted = fragParams.([demandName 'ThetaControl']);
+    betaFitted  = fragParams.([demandName 'BetaControl']);
+    gapToPreviousLevel = diff([0, edpLevelsForPDF(:)']);
     hPdfLines   = gobjects(length(edpLevelsForPDF), 1);
 
     for edpIdx = 1:length(edpLevelsForPDF)
         targetEdpLevel     = edpLevelsForPDF(edpIdx);
-        saAtTargetEdpLevel = [];
+        scaleFactor        = min(ax.XLim(2) * 0.06, 0.8 * gapToPreviousLevel(edpIdx));   % width of the bell curve
 
-        uniqueSaStripes = unique([allSaLevelsForMSAPlot_control; ...
-                                   collapseSaLevels_control]);
-
-        for stripeIdx = 1:length(uniqueSaStripes)
-            currentSa       = uniqueSaStripes(stripeIdx);
-            idxStripe       = abs(allSaLevelsForMSAPlot_control - currentSa) < tol;
-            edpAtThisStripe = allEdpForMSAPlot_control(idxStripe);
-            if ~isempty(edpAtThisStripe) && median(edpAtThisStripe) >= targetEdpLevel
-                saAtTargetEdpLevel = [saAtTargetEdpLevel; ...
-                    repmat(currentSa, sum(idxStripe), 1)];
-            end
-        end  % end for stripeIdx
-
-        if numel(saAtTargetEdpLevel) < 2
-            continue;
+        if isnan(thetaFitted(edpIdx)) || isnan(betaFitted(edpIdx))
+            continue;   % no fit for this limit state
         end
 
-        muLn    = mean(log(saAtTargetEdpLevel));
-        sigmaLn = std(log(saAtTargetEdpLevel));
+        muLn    = log(thetaFitted(edpIdx));
+        sigmaLn = betaFitted(edpIdx);
         Sa16    = exp(muLn - sigmaLn);
         Sa50    = exp(muLn);
         Sa84    = exp(muLn + sigmaLn);

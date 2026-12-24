@@ -73,10 +73,10 @@ for cdfIdx = 1:length(cdfTypeList)
     % ================================================================
     switch cdfType
         case 'Collapse'
-            maxValueForPlot = 5.0;
+            maxValueForPlot = 2.5;    % same as the IDA CDFs
             exportSuffix    = '';
         case 'MIDR'
-            maxValueForPlot = 5.0;
+            maxValueForPlot = 2.5;    % same as the IDA CDFs
             exportSuffix    = 'MIDR';
         case 'RDR'
             maxValueForPlot = 3.0;
@@ -253,7 +253,7 @@ for cdfIdx = 1:length(cdfTypeList)
 
                 box on;  grid on
                 axis([minValueForPlot maxValueForPlot 0.0 1.0]);
-                xlabel(buildXAxisLabel(isConvertToSaKircher, periodUsedForScalingGroundMotions, false), ...
+                xlabel(buildXAxisLabel(isConvertToSaKircher, periodUsedForScalingGroundMotions, false, msaInputs.periodSymbolForPlots), ...
                     'Interpreter', 'latex');
                 ylabel('$\mathrm{Pr}[\mathrm{collapse}]$', 'Interpreter', 'latex');
                 sks_figureFormat(formatMode)
@@ -455,7 +455,7 @@ for cdfIdx = 1:length(cdfTypeList)
                 axis([minValueForPlot maxValueForPlot 0.0 1.0]);
                 box on;  grid on
 
-                xlabel(buildXAxisLabel(isConvertToSaKircher, periodUsedForScalingGroundMotions, true), ...
+                xlabel(buildXAxisLabel(isConvertToSaKircher, periodUsedForScalingGroundMotions, true, msaInputs.periodSymbolForPlots), ...
                     'Interpreter', 'latex');
                 ylabel('$\mathrm{Pr}[\mathrm{LS} \ge ls_i \mid \mathrm{IM} = im]$', ...
                     'Interpreter', 'latex');
@@ -491,16 +491,16 @@ end   % main function
 % isFragilityPlot = true  → uses ${im} \equiv ... notation (MIDR/RDR/PFA)
 % isFragilityPlot = false → uses plain Sa notation (Collapse)
 % =========================================================================
-function labelString = buildXAxisLabel(isConvertToSaKircher, periodUsedForScalingGroundMotions, isFragilityPlot)
+function labelString = buildXAxisLabel(isConvertToSaKircher, periodUsedForScalingGroundMotions, isFragilityPlot, periodSymbolForPlots)
     if isConvertToSaKircher == 0
         if isFragilityPlot
             labelString = sprintf( ...
-                '${im} \\equiv \\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{T}_{1} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', ...
-                periodUsedForScalingGroundMotions);
+                '${im} \\equiv \\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{%s} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', ...
+                periodSymbolForPlots, periodUsedForScalingGroundMotions);
         else
             labelString = sprintf( ...
-                '$\\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{T} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', ...
-                periodUsedForScalingGroundMotions);
+                '$\\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{%s} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', ...
+                periodSymbolForPlots, periodUsedForScalingGroundMotions);
         end
     else
         DefineSaKircherOverSaGeoMeanValues

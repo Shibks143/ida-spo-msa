@@ -58,7 +58,7 @@ for cdfIdx = 1:length(cdfTypeList)
     %% Collapse CDF at the building level, this will do as same by original two cdf files
    if strcmp(cdfType, 'Collapse')
 
-    maxValueForPlot = 5.0;
+    maxValueForPlot = 2.5;
     load(colFileName, 'collapseLevelForAllControlComp', 'collapseLevelForAllComp', ...
         'meanCollapseSaTOneControlComp', 'meanLnCollapseSaTOneControlComp', ...
         'stDevCollapseSaTOneControlComp', 'stDevLnCollapseSaTOneControlComp', ...
@@ -92,7 +92,7 @@ for cdfIdx = 1:length(cdfTypeList)
                 YdimOfAxis = limitsOfAxes(4) - limitsOfAxes(3);
                 pos = [limitsOfAxes(1) + 0.71*XdimOfAxis, limitsOfAxes(3) + 0.65*YdimOfAxis];
                 text(pos(1), pos(2), ...
-                    {['$$\hat{S}_{CT} = ' sprintf('%5.3f', round(exp(meanLnCollapseSaTOneControlComp)*1000)/1000) '$$' char(10) ...
+                    {['$$\hat{S}_{CT} = ' sprintf('%5.3f', round(exp(meanLnCollapseSaTOneControlComp)*1000)/1000) '$$' newline ...
                       '$$\beta_{RTR} = ' sprintf('%5.3f', round(stDevLnCollapseSaTOneControlComp*1000)/1000) '$$']}, ...
                     'Interpreter', 'latex', 'FontSize', 20, 'FontWeight', 'bold', ...
                     'BackgroundColor', [0.875 0.875 0.875]);
@@ -159,7 +159,7 @@ for cdfIdx = 1:length(cdfTypeList)
         axis([minValueForPlot maxValueForPlot 0.0 1.0]);
 
         if isConvertToSaKircher == 0
-            temp = sprintf('$\\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{T} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', periodUsedForScalingGroundMotions);
+            temp = sprintf('$\\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{%s} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', idaInputs.periodSymbolForPlots, periodUsedForScalingGroundMotions);
         else
             DefineSaKircherOverSaGeoMeanValues
             temp = axisLabelForSaKircher;
@@ -184,7 +184,7 @@ for cdfIdx = 1:length(cdfTypeList)
     load(colFileName, 'periodUsedForScalingGroundMotions');
 
     if strcmp(cdfType, 'MIDR')
-        maxValueForPlot = 5.0;
+        maxValueForPlot = 2.5;
         exportSuffix    = 'MIDR';
         load(fragFileName, 'midrLevels', 'midrLevelLabels', 'meanLnSaVals', 'stDevLnSaVals', 'saValsControl', 'meanLnSaValsAllComp', 'stDevLnSaValsAllComp', 'saValsAll');
         numLimitStates = length(midrLevels);
@@ -192,7 +192,7 @@ for cdfIdx = 1:length(cdfTypeList)
         levelLabels = midrLevelLabels;
 
     elseif strcmp(cdfType, 'RDR')
-        maxValueForPlot = 5.0;
+        maxValueForPlot = 2.5;
         exportSuffix    = 'RDR';
         load(fragFileName, 'rdrLevels', 'rdrLevelLabels', 'rdrMeanLnSaVals', 'rdrStDevLnSaVals', 'rdrSaValsControl', 'rdrMeanLnSaValsAllComp', 'rdrStDevLnSaValsAllComp', 'rdrSaValsAll');
         numLimitStates = length(rdrLevels);
@@ -200,7 +200,7 @@ for cdfIdx = 1:length(cdfTypeList)
         levelLabels = rdrLevelLabels;
 
     elseif strcmp(cdfType, 'PFA')
-        maxValueForPlot = 4.0;
+        maxValueForPlot = 3.0;
         exportSuffix    = 'PFA';
         load(fragFileName, 'pfaLevels', 'pfaLevelLabels', 'pfaMeanLnSaVals', 'pfaStDevLnSaVals', 'pfaSaValsControl', 'pfaMeanLnSaValsAllComp', 'pfaStDevLnSaValsAllComp', 'pfaSaValsAll');
         numLimitStates = length(pfaLevels);
@@ -282,7 +282,7 @@ for cdfIdx = 1:length(cdfTypeList)
         grid on
 
         if isConvertToSaKircher == 0
-            xLabelTemp = sprintf('${im} \\equiv \\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{T}_{1} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', periodUsedForScalingGroundMotions);
+            xLabelTemp = sprintf('${im} \\equiv \\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{%s} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', idaInputs.periodSymbolForPlots, periodUsedForScalingGroundMotions);
         else
             DefineSaKircherOverSaGeoMeanValues
             xLabelTemp = axisLabelForSaKircher;

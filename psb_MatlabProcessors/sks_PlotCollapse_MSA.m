@@ -64,6 +64,11 @@ for analysisTypeIndex = 1:length(analysisTypeLIST)
         disp('Plot Collapse MSAs (MIDR_Sigma) - DONE')
     end
 
+    % Fit and save the fragilities first: the _PDF plots draw their bell curves from these values
+    if isPlotCollapseMSAs_PDF == 1 || isPlotCollapseMSAs_RDR == 1 || isPlotCollapseMSAs_PFA == 1
+        sks_ProcessFragilityParams_MSA(msaInputs);
+    end
+
     % MIDR + PDF overlay — matches IDA plotType = 'MIDR_PDF'
     if isPlotCollapseMSAs_PDF == 1
         msaInputs.plotType = 'MIDR_PDF';

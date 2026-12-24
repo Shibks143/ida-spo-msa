@@ -28,6 +28,11 @@ GMPM = GMSelectionInputs.GMPM;
 gmmDir = GMSelectionInputs.gmmDir;
 T_range = GMSelectionInputs.T_range;	
 databaseToUse = GMSelectionInputs.databaseToUse;
+if isfield(GMSelectionInputs, 'maxRecordsPerEvent')
+    maxRecordsPerEvent = GMSelectionInputs.maxRecordsPerEvent;
+else
+    maxRecordsPerEvent = 6; % max records from any one earthquake (EQID); use Inf for no limit
+end
 forbiddenRecs_NGA = GMSelectionInputs.NGA_W2.forbiddenRecs;
 forbiddenRecs_KiK = GMSelectionInputs.KiK_NET.forbiddenRecs;
 
@@ -166,6 +171,7 @@ switch databaseToUse
         NGA_data_valid.soil_Vs30(rec_ID_invalid, :) = [];
         NGA_data_valid.magnitude(rec_ID_invalid, :) = [];  NGA_data_valid.Rjb(rec_ID_invalid, :) = [];
         NGA_data_valid.closest_D(rec_ID_invalid, :) = [];
+        NGA_data_valid.EQID(rec_ID_invalid, :) = []; % keep event IDs aligned with the valid records
 
         %         NGA_data_valid.EQID(rec_ID_invalid, :) = []; NGA_data_valid.EQ_name(rec_ID_invalid, :) = []; NGA_data_valid.EQ_year(rec_ID_invalid, :) = []; NGA_data_valid.Filename_1(rec_ID_invalid, :) = [];
         %         NGA_data_valid.Filename_2(rec_ID_invalid, :) = []; NGA_data_valid.Filename_FN(rec_ID_invalid, :) = []; NGA_data_valid.Filename_FP(rec_ID_invalid, :) = [];
@@ -187,6 +193,7 @@ switch databaseToUse
         Sa_1 = NGA_data_valid.Sa_1; Sa_2 = NGA_data_valid.Sa_2;
         soil_Vs30 = NGA_data_valid.soil_Vs30;
         mag = NGA_data_valid.magnitude; Rjb = NGA_data_valid.Rjb; closest_D = NGA_data_valid.closest_D;
+        eventID = NGA_data_valid.EQID; % earthquake ID of each record (e.g. Chi-Chi = 137)
         % mechanism in NGA_W2 is 0 for Strike Slip, 1 for Normal, 2 for Reverse, 3 for Reverse Oblique, 4 for Normal Oblique, and -999 for unknown
 
     case 'KiK_NET'
@@ -209,6 +216,7 @@ switch databaseToUse
         Sa_1 = KiK_data_toUse.Sa_NS2; Sa_2 = KiK_data_toUse.Sa_EW2;
         soil_Vs30 = KiK_data_toUse.soil_Vs30; mag = KiK_data_toUse.magnitude;
         Rjb = KiK_data_toUse.Rjb; closest_D = KiK_data_toUse.rrup_0;
+        eventID = (1:numel(mag))'; % KiK metadata has no event number here, so the cap is not applied to KiK-NET
 
         % Tectonic regime: 1 for Interface, 2 for Shallow Crustal, 3 for Intraslab, 4 for Upper Mantle (no data), 5 for Outer Subduction, and -99 for unknown [Garcia et al. 2012]
         % Mechanism: 1 for Reverse Slip, 2 for Strike Slip, 3 for Normal, -99 for unknown [Garcia et al. 2012]
@@ -368,14 +376,14 @@ for i = 1:length(PerTgt)
         [sa(1,i), sigma(1,i)] = bc_hydro_2016_subduction(PerTgt(i), M_bar, Rjb_bar, 0, Vs30, 0, 0);
     elseif strcmp(GMPM, 'AB03_Sub')
         if strcmp(tectonic, 'In-slab');  Zt = 1;  else; Zt  = 0; end
-        Zl = 1; % cascadia
+        Zl = 0; % general (Cascadia correction not applicable to NE India)
         if PerTgt(i) <= 3
-            [sa(1,i), sigma(1,i)] = AB_2003_SZ(PerTgt(i), M_bar, Rjb_bar, Rjb_bar, Zt, Vs30, Zl);
+            [sa(1,i), sigma(1,i)] = AB_2003_SZ(PerTgt(i), M_bar, 30+50*Zt, Rjb_bar, Zt, Vs30, Zl); % h = 30 km interface, 80 km in-slab
         else
             % fprintf('T1 is more than the maximum period for GMM, ABS03. Extrapolating using the recommendations by Kolaj et al. (2019) GMM for 6th NHM. \n');
             % (1/3) calculate for 3.0 sec, T_max for ABS03_SZ
             Tmax_GMM = 3;
-            [sa_AB03_Sub_Tmax, sigma_AB03_Sub_Tmax] = AB_2003_SZ(Tmax_GMM, M_bar, Rjb_bar, Rjb_bar, Zt, Vs30, Zl);
+            [sa_AB03_Sub_Tmax, sigma_AB03_Sub_Tmax] = AB_2003_SZ(Tmax_GMM, M_bar, 30+50*Zt, Rjb_bar, Zt, Vs30, Zl); % h = 30 km interface, 80 km in-slab
 
             % (2/3) find the corresponding ratio from Aea15 (Abrahamson et al., 2016, aka BCH16)
             [sa_BCHydro16_Sub_Tmax, ~] = bc_hydro_2016_subduction(Tmax_GMM, M_bar, Rjb_bar, 0, Vs30, 0, 0);
@@ -388,17 +396,19 @@ for i = 1:length(PerTgt)
         end
     elseif strcmp(GMPM, 'Zhao06')
         if(strcmp(tectonic, 'Crustal')); FR = 1; SI = 0; SS = 0;
-        elseif(strcmp(tectonic, ' Interface/Subduction')); FR = 0; SI = 1; SS = 0;
+        elseif(strcmp(tectonic, 'Interface/Subduction')); FR = 0; SI = 1; SS = 0;
+        elseif(strcmp(tectonic, 'In-slab')); FR = 0; SI = 0; SS = 1;
         else; FR = 0; SI = 0; SS = 0;
         end
+        % focal depth h = 10 + 20*SI + 70*SS: 10 km crustal, 30 km interface, 80 km slab (same as step2)
         if PerTgt(i) <= 5
-            [sa(1,i), sigma(1,i)] = Zhao_2006(PerTgt(i), M_bar,Rjb_bar,Rjb_bar,Vs30,FR,SI,SS,1);
+            [sa(1,i), sigma(1,i)] = Zhao_2006(PerTgt(i), M_bar,Rjb_bar,10+20*SI+70*SS,Vs30,FR,SI,SS,1);
         else % same procedure as for ABS03
             % fprintf('T1 is more than the maximum period for GMM, ABS03. Extrapolating using the recommendations by Kolaj et al. (2019) GMM for 6th NHM. \n');
             % (1/3)
             Tmax_GMM = 5;
-            [sa_Zhao06_Tmax, sigma_Zhao06_Tmax] = Zhao_2006(Tmax_GMM, M_bar,Rjb_bar,Rjb_bar,Vs30,FR,SI,SS,1); % (1/3)
-
+            [sa_Zhao06_Tmax, sigma_Zhao06_Tmax] = Zhao_2006(Tmax_GMM, M_bar,Rjb_bar,10+20*SI+70*SS,Vs30,FR,SI,SS,1); % (1/3)
+       
             % (2/3)
             [sa_BCHydro16_Sub_Tmax, ~] = bc_hydro_2016_subduction(Tmax_GMM, M_bar, Rjb_bar, 0, Vs30, 0, 0);
             [sa_BCHydro16_Sub_TCur, ~] = bc_hydro_2016_subduction(PerTgt(i), M_bar, Rjb_bar, 0, Vs30, 0, 0);
@@ -407,6 +417,24 @@ for i = 1:length(PerTgt)
             ratioSaT1_to_SaTmax = sa_BCHydro16_Sub_TCur/sa_BCHydro16_Sub_Tmax;
             sa(1,i) = ratioSaT1_to_SaTmax * sa_Zhao06_Tmax;
             sigma(1,i) = sigma_Zhao06_Tmax;
+        end
+    elseif strcmp(GMPM, 'Y97')
+        % H = 30 km interface, 80 km in-slab; Zr = 1 rock (Vs30 > 360); rock coefficients up to 3 s
+        if PerTgt(i) <= 3
+            [sa(1,i), sigma(1,i)] = Youngs_1997_SZ(M_bar, PerTgt(i), Rjb_bar, 30+50*strcmp(tectonic,'In-slab'), double(strcmp(tectonic,'In-slab')), double(Vs30 > 360));
+        else % same procedure as for ABS03
+            % (1/3)
+            Tmax_GMM = 3;
+            [sa_Y97_Tmax, sigma_Y97_Tmax] = Youngs_1997_SZ(M_bar, Tmax_GMM, Rjb_bar, 30+50*strcmp(tectonic,'In-slab'), double(strcmp(tectonic,'In-slab')), double(Vs30 > 360));
+
+            % (2/3)
+            [sa_BCHydro16_Sub_Tmax, ~] = bc_hydro_2016_subduction(Tmax_GMM, M_bar, Rjb_bar, 0, Vs30, 0, 0);
+            [sa_BCHydro16_Sub_TCur, ~] = bc_hydro_2016_subduction(PerTgt(i), M_bar, Rjb_bar, 0, Vs30, 0, 0);
+
+            % (3/3)
+            ratioSaT1_to_SaTmax = sa_BCHydro16_Sub_TCur/sa_BCHydro16_Sub_Tmax;
+            sa(1,i) = ratioSaT1_to_SaTmax * sa_Y97_Tmax;
+            sigma(1,i) = sigma_Y97_Tmax;
         end
     elseif strcmp(GMPM, 'ASK14')                               %%% added by shivakumar ks, on 29-Aug-2026
         [sa(1,i), sigma(1,i), ~] = ASK_2014_nga(M_bar, PerTgt(i), Rrup_bar, Rjb_bar, 0, 0, 999, delta_ASK, lambda_ASK, 0, 0, 999, 999, Vs30, 1, 0);
@@ -549,14 +577,14 @@ if showPlots == 1
     %                 'Uniform Hazard Spectrum (UHS)'};
 
     legend([h11, h12, h13(end), h15], strForLegend, 'location', 'southwest');
-    title('Response spectra of simulated ground motions');
+    % title('Response spectra of simulated ground motions');
 
-    sks_figureFormat('powerpoint')
+    step3b_sks_figureFormat('powerpoint')
     % figureFormatScript_forReport
 
 
     exportName = sprintf('3a_Fig1_SimulatedGMsWithCMS_%i',nGM);
-    step3b_psb_SaveFigure(dirNameForSaving, exportName) % save .fig, .eps, .png, .emf files
+    step3b_sks_figureExport(fullfile(dirNameForSaving, exportName)); % save .fig, .eps, .tiff, .emf files
 
     % Plot target and simulated means
     figure
@@ -567,18 +595,18 @@ if showPlots == 1
     xlabel('Period (s)', 'Interpreter', 'latex');
     ylabel('Median $S_a$ (g)', 'Interpreter', 'latex');
     legend([h21, h22], {'$\exp(\mathrm{target\ mean}\ \ln S_a)$', '$\exp(\mathrm{simulated\ mean}\ \ln S_a)$'}, 'Interpreter', 'latex');
-    title('Target and sample median $S_a$', 'Interpreter', 'latex');
+    % title('Target and sample median $S_a$', 'Interpreter', 'latex');
     % xlabel('Period (s)');
     % ylabel('Median S_a (g)');
     % legend([h21, h22], {'exp(target mean lnS_a)','exp(simulated mean lnS_a)'});
     % title('Target and sample median Sa');
     ylim([0.01, 5])
-    sks_figureFormat('powerpoint')
+    step3b_sks_figureFormat('powerpoint')
 
     % figureFormatScript_forReport
 
     exportName = sprintf('3b_Fig2_SimulatedMedian_%i', nGM);
-    step3b_psb_SaveFigure(dirNameForSaving, exportName)
+    step3b_sks_figureExport(fullfile(dirNameForSaving, exportName));
 
     % Plot target and simulated standard deviations
     figure
@@ -589,17 +617,17 @@ if showPlots == 1
     xlabel('Period (s)', 'Interpreter', 'latex');
     ylabel('$\sigma(\ln S_a)$', 'Interpreter', 'latex');
     legend([h31, h32], {'Target $\sigma(\ln S_a)$', 'Simulated $\sigma(\ln S_a)$'}, 'Interpreter', 'latex');
-    title('Target and simulated $\sigma(\ln S_a)$', 'Interpreter', 'latex');
+    % title('Target and simulated $\sigma(\ln S_a)$', 'Interpreter', 'latex');
     % xlabel('Period (s)');
     % ylabel('\sigma(lnS_a)');
     % legend([h31, h32], {'Target \sigma(lnS_a)','Simulated \sigma(lnS_a)'});
     % title('Target and simulated \sigma(ln S_a)');
-    sks_figureFormat('powerpoint')
+    step3b_sks_figureFormat('powerpoint')
 
     % figureFormatScript_forReport
 
     exportName = sprintf('3c_Fig3_SimulatedVar_%i',nGM);
-    step3b_psb_SaveFigure(dirNameForSaving, exportName)
+    step3b_sks_figureExport(fullfile(dirNameForSaving, exportName));
 
 end
 
@@ -663,6 +691,10 @@ for i = 1:nGM
                     err(j) = 4000000;
                 end
             end
+        end
+        % per-event cap: skip records from an earthquake that already has maxRecordsPerEvent records
+        if sum(eventID(recID(recID > 0)) == eventID(j)) >= maxRecordsPerEvent
+            err(j) = 6000000;
         end
         % if some record is already considered, don't consider it this time.
         if (any(recID == j))
@@ -747,6 +779,11 @@ for k=1:nLoop % Number of passes
                 devTotal = devTotal + 1000000;
             end
 
+            % per-event cap: do not add a record from an earthquake that already has maxRecordsPerEvent records
+            if sum(eventID(recID) == eventID(j)) >= maxRecordsPerEvent
+                devTotal = devTotal + 1000000;
+            end
+
             % Should cause improvement and record should not be repeated
             if (devTotal < minDev && ~any(recID == j))
                 minID = j;
@@ -825,7 +862,7 @@ if (showPlots)
     % xlabel('Period (s)');
     % ylabel('S_a (g)');
     %     legend('Median response spectrum','2.5 and 97.5 percentile response spectra','Response spectra of selected ground motions');
-    title('Response spectra of selected ground motions');
+    % title('Response spectra of selected ground motions');
     strForLegend = { 'Median response spectrum (CMS)', '2.5 and 97.5\%ile response spectra', 'Selected GM response spectra'};
 
     % strForLegend = {'Median response spectrum (CMS)'
@@ -835,11 +872,11 @@ if (showPlots)
     legend([h41, h42, h44(end)], strForLegend, 'location', 'southwest');
     ylim([0.01, 5])
 
-    sks_figureFormat('powerpoint')
+    step3b_sks_figureFormat('powerpoint')
     % figureFormatScript_forReport
 
     exportName = sprintf('3d_Fig4_SelectedGMsWithCMS_%i',nGM);
-    step3b_psb_SaveFigure(dirNameForSaving, exportName)
+    step3b_sks_figureExport(fullfile(dirNameForSaving, exportName));
 
     % Plot spectra only at periods where error is minimized
     figure
@@ -856,7 +893,7 @@ if (showPlots)
     legend('Median response spectrum','2.5 and 97.5 percentile response spectra','Response spectra of selected ground motions', 'location', 'southwest');
     title ('Response spectra of selected ground motions at periods where error is minimized');
     ylim([0.01, 5])
-    sks_figureFormat('powerpoint')
+    step3b_sks_figureFormat('powerpoint')
     % figureFormatScript_forReport
 
     % Sample and target means
@@ -871,14 +908,14 @@ if (showPlots)
     % ylabel('Median S_a (g)');
     legend([h61, h62], {'$\exp(\mathrm{target\ mean}\ \ln S_a)$', '$\exp(\mathrm{selected\ mean}\ \ln S_a)$'}, 'Interpreter', 'latex');
     % legend([h61, h62], {'exp(target mean lnS_a)','exp(selected mean lnS_a)'});
-    title('Target and selected median Sa');
+    % title('Target and selected median Sa');
     ylim([0.01, 5])
-    sks_figureFormat('powerpoint')
+    step3b_sks_figureFormat('powerpoint')
 
     % figureFormatScript_forReport
 
     exportName = sprintf('3f_Fig6_SelectedMedian_%i', nGM);
-    step3b_psb_SaveFigure(dirNameForSaving, exportName)
+    step3b_sks_figureExport(fullfile(dirNameForSaving, exportName));
 
     % Sample and target standard deviations
     figure
@@ -889,16 +926,16 @@ if (showPlots)
     xlabel('Period (s)', 'Interpreter', 'latex');
     ylabel('$\sigma(\ln S_a)$', 'Interpreter', 'latex');
     legend([h71, h72], {'Target $\sigma(\ln S_a)$', 'Selected $\sigma(\ln S_a)$'}, 'Interpreter', 'latex');
-    title('Target and selected $\sigma(\ln S_a)$', 'Interpreter', 'latex');
+    % title('Target and selected $\sigma(\ln S_a)$', 'Interpreter', 'latex');
     % xlabel('Period (s)');
     % ylabel('\sigma(lnS_a)');
     % legend([h71, h72], {'Target \sigma(lnS_a)','Selected \sigma(lnS_a)'});
     % title('Target and selected \sigma(lnS_a)');
-    sks_figureFormat('powerpoint')
+    step3b_sks_figureFormat('powerpoint')
     % figureFormatScript_forReport
 
     exportName = sprintf('3g_Fig7_SelectedSigma_%i', nGM);
-    step3b_psb_SaveFigure(dirNameForSaving, exportName)
+    step3b_sks_figureExport(fullfile(dirNameForSaving, exportName));
     fprintf('Figures stored in %s \n', fullfile(pwd, dirNameForSaving));
 
 end

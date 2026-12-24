@@ -1,0 +1,20 @@
+GMPM 	 TimeP 	 PSHA_mean IM (g)
+Actual 	 3.330 		 0.270 
+----------------------------
+GMPM 	 TimeP 	 pred_mean (g) 	sigma_Ln 	 epsilon_bar 
+AS97 	 3.330 		 0.063 		 0.679 			 2.138 
+BA08 	 3.330 		 0.041 		 0.701 			 2.677 
+C97 	 3.330 		 0.033 		 0.613 			 3.422 
+BSSA14 	 3.330 		 0.035 		 0.708 			 2.901 
+CB14 	 3.330 		 0.034 		 0.702 			 2.952 
+BCH16 	 3.330 		 0.030 		 0.738 			 2.966 
+T1 is probably more than the maximum period for GMM, ABS03. Extrapolating ... 
+Using the recommendations by Kolaj et al. (2019) GMM for 6th NHM. 
+AB03SZ 	 3.330 		 0.027 		 0.824 			 2.781 
+Zhao06	 3.330 		 0.034 		 0.737 			 2.816 
+Y97SZ 	 3.330 		 0.028 		 0.862 			 2.625 
+ASK14 	 3.330 		 0.049 		 0.731 			 2.345 
+CY14 	 3.330 		 0.036 		 0.688 			 2.939 
+----------------------------
+GMPM 	 TimeP 	 PSHA_mean IM (g)	 eps_bar
+BCH16 	 3.330 		 0.270 			 2.966 

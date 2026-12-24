@@ -38,15 +38,21 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% 
 % Define building information - change modelNameLIST, bldgID and periodUsedForScalingGroundMotions together
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-modelNameLIST    = {'ID35083_R5_8Story_v.03'};                             % ID35053_R5_5Story_v.03 | ID35083_R5_8Story_v.03 | ID35123_R5_12Story_v.03 | ID46053_R5_5Story_v.04 | ID46083_R5_8Story_v.04 | ID46123_R5_12Story_v.04 
-bldgID           = 35083;                                                   % 35053 | 35083 | 35123 | 46053 | 46083 | 46123 
-periodUsedForScalingGroundMotions = 2.43;                                   % T1 (s):  ID35053 = 1.56 | ID35083 = 2.43 | ID35123 = 3.39 | ID46053 = 1.36 | ID46083 = 2.04 | ID46123 = 2.79 | ID2433 = 
-                                                                            % Ta (s):  ID35053 = 0.71 | ID35083 = 1.00 | ID35123 = 1.36 | ID46053 = 0.65 | ID46083 = 0.90 | ID46123 = 1.19 | ID2433 = 
+% ---- Uncomment ONE building: model name, ID, periods and records switch together ----
+modelNameLIST = {'ID35053_R5_5Story_v.03'};    bldgID = 35053;  T1 = 1.56;  Ta = 0.71;  
+% modelNameLIST = {'ID35083_R5_8Story_v.03'};  bldgID = 35083;  T1 = 2.37;  Ta = 1.00;  
+% modelNameLIST = {'ID35123_R5_12Story_v.03'}; bldgID = 35123;  T1 = 3.33;  Ta = 1.36;  
+% modelNameLIST = {'ID46053_R5_5Story_v.04'};  bldgID = 46053;  T1 = 1.36;  Ta = 0.65;  
+% modelNameLIST = {'ID46083_R5_8Story_v.04'};  bldgID = 46083;  T1 = 1.98;  Ta = 0.90;  
+% modelNameLIST = {'ID46123_R5_12Story_v.04'}; bldgID = 46123;  T1 = 2.74;  Ta = 1.19;  
+
+
+% Period used to scale the records, and its symbol on the figure axes (change both together)
+periodUsedForScalingGroundMotions = T1;   periodSymbolForPlots = 'T_{1}';   % other symbols: 'T_{a}' for Ta, 'T' for any other period
+                                                                            
 analysisTypeLIST = {['(' modelNameLIST{1} ')_(AllVar)_(0.00)_(clough)']};
 analysisType     = analysisTypeLIST{1};                                     % Just renaming variable and changing variable format for some of the processors
 sensModelLIST    = modelNameLIST;
-
-
 
 
  % WARNING - When sensitivity analyses are run, this defines the PHR capacities of the original archetype 
@@ -65,21 +71,20 @@ sensModelLIST    = modelNameLIST;
 %%%%%%%%%%%%%%%%%%%%%%%%% ANALYSIS OPTIONS %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     
-IDA_or_MSA_or_CLOUD = 'IDA';    % 'IDA', 'MSA' or 'CLOUD'
+IDA_or_MSA_or_CLOUD = 'MSA';    % 'IDA', 'MSA' or 'CLOUD'
 
-         % eqListID = 'SetCS_30'; maxScalingTH = 4; 
-         % eqListID = 'SetTestCS_02'; maxScalingTH = 4;
+         eqListID = 'SetCS_30'; maxScalingTH = 5; 
          % eqListID = 'setC';  
          % eqListID = 'setD' ;
          % eqListID = 'setDNotC'; 
          % eqListID = 'setG';
-         eqListID = 'setTest';
+         % eqListID = 'setTest';
 
 
 
 
 %                           analyze  process   IDA/MSA/CLOUD    CDF   defoAtCol    defoJustBefCol     IDR/RDR/PFA   
-    analyzeProcessPlotIndex = [1        1            1           1       0              0                  0];
+    analyzeProcessPlotIndex = [0        0            1           1       0              0                  0];
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -98,7 +103,7 @@ IDA_or_MSA_or_CLOUD = 'IDA';    % 'IDA', 'MSA' or 'CLOUD'
         case 'IDA'
             collapseDriftThreshold = minStoryDriftRatioForCollapseMATLAB;   % IDA: collapse Sa = midpoint of Sa levels around this drift; % Just another naming used by a different processor
         case 'MSA'
-            collapseDriftThreshold = 0.04;                                  % MSA: plot only - separation line / red-blue split at 4%;
+            collapseDriftThreshold = minStoryDriftRatioForCollapseMATLAB;   % MSA: plot only - separation line / red-blue split at true collapse (12%), same as the CDF
         case 'CLOUD'
             collapseDriftThreshold = minStoryDriftRatioForCollapseMATLAB;   % CLOUD: runs above 12% (or non-converged) are treated as collapse
     end                                                                     % saved collapses and MLE collapse fragility use the OpenSees flag (12%)
@@ -107,7 +112,7 @@ IDA_or_MSA_or_CLOUD = 'IDA';    % 'IDA', 'MSA' or 'CLOUD'
     minStoryResidualDriftRatioMATLAB = 0.01;                                % Use either 0.5 or 1% for residual drift ratio
             
             
-    midrLevels      = [0.01 0.02 0.04 0.08];                                % IO, LS, CP, Collapse (Max Interstory Drift Ratio)
+    midrLevels      = [0.01 0.02 0.04 minStoryDriftRatioForCollapseMATLAB]; % IO, LS, CP, Collapse at 12% (Max Interstory Drift Ratio)
     midrLevelLabels = {'IO','LS','CP','Coll'};      
     rdrLevels       = [0.002 0.005 0.01 0.02];                              % 0.2%, 0.5%, 1%, 2% (Max Interstory Residual Drift Ratio):Ref FEMA P-58, appendix C
     rdrLevelLabels  = {'DS1','DS2','DS3','DS4'};        
@@ -158,10 +163,32 @@ IDA_or_MSA_or_CLOUD = 'IDA';    % 'IDA', 'MSA' or 'CLOUD'
     maxNumRuns = 30;
     perturbationForNonConvSingular = 0.03;   
     
-% Sa list for multiple stripe analysis (MSA) and processing - this is the list of Sa levels to make stripe files for
+% Sa list for multiple stripe analysis (MSA) and processing 
      
-    saLevelsForStripes = [0.13 0.17 0.24 0.35 0.40 0.53 0.70 0.89 1.06 1.20 1.50 1.80 2.10]; % as per old PSHA, used for IIT Roorkee conf paper
-    % saLevelsForStripes = [0.21 0.37 0.49 0.66 0.97 1.10 1.50 2.02	2.66]; % for Guwahati, new PSHA
+    % saLevelsForStripes = [0.13 0.17 0.24 0.35 0.40 0.53 0.70 0.89 1.06 1.20 1.50 1.80 2.10]; % as per old PSHA, used for IIT Roorkee conf paper
+    
+
+    % Hazard-consistent stripes: Sa(T1) of each building at the same 9 return periods (Guwahati, new PSHA, with 1.85 alluvium factor)
+    % Return period (years):       75   175  275  475  975  1275 2475 4975 9975
+    switch bldgID
+        case 35053   % T1 = 1.56 s
+            saLevelsForStripes = [0.08 0.14 0.20 0.27 0.42 0.48 0.68 0.90 1.18];
+        case 35083   % T1 = 2.37 s
+            saLevelsForStripes = [0.05 0.09 0.12 0.16 0.25 0.29 0.41 0.54 0.71];
+        case 35123   % T1 = 3.33 s
+            saLevelsForStripes = [0.03 0.06 0.08 0.11 0.16 0.19 0.27 0.37 0.47];
+        case 46053   % T1 = 1.36 s
+            saLevelsForStripes = [0.10 0.17 0.23 0.32 0.49 0.57 0.80 1.07 1.41];
+        case 46083   % T1 = 1.98 s
+            saLevelsForStripes = [0.06 0.11 0.14 0.20 0.31 0.35 0.50 0.66 0.88];
+        case 46123   % T1 = 2.74 s
+            saLevelsForStripes = [0.04 0.07 0.10 0.14 0.21 0.24 0.34 0.46 0.59];
+        otherwise
+            saLevelsForStripes = [];
+            if strcmp(IDA_or_MSA_or_CLOUD, 'MSA')
+                error('No stripe levels defined for building ID %d', bldgID);
+            end
+    end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Define the GM sets - - Brian/Jason - you do not need to change this
@@ -209,28 +236,35 @@ IDA_or_MSA_or_CLOUD = 'IDA';    % 'IDA', 'MSA' or 'CLOUD'
         eqFormatForCollapseList_SetTest = 'PEER-NGA_geoMean';  % This is the type of these records, and this is saying to scale them by Sa,geoMean
         flagForEQFileFormat_SetTest = 2;                       % 1 for scaling to Sa,component and 2 for scaling to Sa,geoMean
    
-    % Guw30_46053_Sca4 30 pairs of conditional spectra targeted Ground Motion for Guwahati
-    % eqNumLIST_forProcessing_SetGuw30_46053_Sca4 = [80011 80012 80021 80022 80031 80032 80041 80042 80051 80052 80061 80062 80071 80072 80081 80082 80091 80092 80101 80102 80111 80112 80121 80122 80131 80132 80141 80142 80151 80152 80161 80162 80171 80172 80181 80182 80191 80192 80201 80202 80211 80212 80221 80222 80231 80232 80241 80242 80251 80252 80261 80262 80271 80272 80281 80282 80291 80292 80301 80302];
-    eqNumLIST_forProcessing_SetGuw30_46053_Sca4 = [70011  70012  70021  70022  70031  70032  70041  70042  70051  70052  70061  70062  70071  70072  70081  70082  70091  70092  70101  70102  70111  70112  70121  70122  70131  70132  70141  70142  70151  70152  70161  70162  70171  70172  70181  70182  70191  70192  70201  70202  70211  70212  70221  70222  70231  70232  70241  70242  70251  70252  70261  70262  70271  70272  70281  70282  70291  70292  70301  70302];
-    % eqListForCollapseIDAs_Name_Guw30_46053_Sca4 = 'GMSetGuw30_46053_Sca4';
-    eqListForCollapseIDAs_Name_SetCS_30 = 'GMSetGuw30_46053_Sca4';
    
-    % eqNumberLIST_forCollapseIDAs_Guw30_46053_Sca4 = [8001 8002 8003 8004 8005 8006 8007 8008 8009 8010 8011 8012 8013 8014 8015 8016 8017 8018 8019 8020 8021 8022 8023 8024 8025 8026 8027 8028 8029 8030];
-    eqNumberLIST_forCollapseIDAs_Guw30_46053_Sca4 = [7001 7002 7003 7004 7005 7006 7007 7008 7009 7010 7011 7012 7013 7014 7015 7016 7017 7018 7019 7020 7021 7022 7023 7024 7025 7026 7027 7028 7029 7030];  
-    eqFormatForCollapseList_Guw30_46053_Sca4 = 'PEER-NGA_geoMean';  % This is the type of these records, and this is saying to scale them by Sa,geoMean
-    flagForEQFileFormat_Guw30_46053_Sca4 = 2;                           % 1 for scaling to Sa,component and 2 for scaling to Sa,geoMean
+    % Guwahati site-specific sets: 30 pairs of conditional spectra (CS) targeted ground motions per building, max scale factor = 5
+    % ID35053
+    eqNumLIST_forProcessing_SetGuw30_35053_Sca5 = [61011 61012 61021 61022 61031 61032 61041 61042 61051 61052 61061 61062 61071 61072 61081 61082 61091 61092 61101 61102 61111 61112 61121 61122 61131 61132 61141 61142 61151 61152 61161 61162 61171 61172 61181 61182 61191 61192 61201 61202 61211 61212 61221 61222 61231 61232 61241 61242 61251 61252 61261 61262 61271 61272 61281 61282 61291 61292 61301 61302];
+    eqNumberLIST_forCollapseIDAs_Guw30_35053_Sca5 = [6101 6102 6103 6104 6105 6106 6107 6108 6109 6110 6111 6112 6113 6114 6115 6116 6117 6118 6119 6120 6121 6122 6123 6124 6125 6126 6127 6128 6129 6130];
 
- 
-    % Test GM set Guw
-    eqNumLIST_forProcessing_SetGuw02_46053_Sca4 = [70011  70012 ];
-    eqListForCollapseIDAs_Name_SetCS_02 = 'GMSetGuw02_46053_Sca4';
-    eqNumberLIST_forCollapseIDAs_Guw02_46053_Sca4 = [7001];  
-    eqFormatForCollapseList_Guw02_46053_Sca4 = 'PEER-NGA_geoMean';  % This is the type of these records, and this is saying to scale them by Sa,geoMean
-    flagForEQFileFormat_Guw02_46053_Sca4 = 2;                           % 1 for scaling to Sa,component and 2 for scaling to Sa,geoMean
+    % ID35083
+    eqNumLIST_forProcessing_SetGuw30_35083_Sca5 = [62011 62012 62021 62022 62031 62032 62041 62042 62051 62052 62061 62062 62071 62072 62081 62082 62091 62092 62101 62102 62111 62112 62121 62122 62131 62132 62141 62142 62151 62152 62161 62162 62171 62172 62181 62182 62191 62192 62201 62202 62211 62212 62221 62222 62231 62232 62241 62242 62251 62252 62261 62262 62271 62272 62281 62282 62291 62292 62301 62302];
+    eqNumberLIST_forCollapseIDAs_Guw30_35083_Sca5 = [6201 6202 6203 6204 6205 6206 6207 6208 6209 6210 6211 6212 6213 6214 6215 6216 6217 6218 6219 6220 6221 6222 6223 6224 6225 6226 6227 6228 6229 6230];
+
+    % ID35123
+    eqNumLIST_forProcessing_SetGuw30_35123_Sca5 = [63011 63012 63021 63022 63031 63032 63041 63042 63051 63052 63061 63062 63071 63072 63081 63082 63091 63092 63101 63102 63111 63112 63121 63122 63131 63132 63141 63142 63151 63152 63161 63162 63171 63172 63181 63182 63191 63192 63201 63202 63211 63212 63221 63222 63231 63232 63241 63242 63251 63252 63261 63262 63271 63272 63281 63282 63291 63292 63301 63302];
+    eqNumberLIST_forCollapseIDAs_Guw30_35123_Sca5 = [6301 6302 6303 6304 6305 6306 6307 6308 6309 6310 6311 6312 6313 6314 6315 6316 6317 6318 6319 6320 6321 6322 6323 6324 6325 6326 6327 6328 6329 6330];
+
+    % ID46053
+    eqNumLIST_forProcessing_SetGuw30_46053_Sca5 = [64011 64012 64021 64022 64031 64032 64041 64042 64051 64052 64061 64062 64071 64072 64081 64082 64091 64092 64101 64102 64111 64112 64121 64122 64131 64132 64141 64142 64151 64152 64161 64162 64171 64172 64181 64182 64191 64192 64201 64202 64211 64212 64221 64222 64231 64232 64241 64242 64251 64252 64261 64262 64271 64272 64281 64282 64291 64292 64301 64302];
+    eqNumberLIST_forCollapseIDAs_Guw30_46053_Sca5 = [6401 6402 6403 6404 6405 6406 6407 6408 6409 6410 6411 6412 6413 6414 6415 6416 6417 6418 6419 6420 6421 6422 6423 6424 6425 6426 6427 6428 6429 6430];
+
+    % ID46083
+    eqNumLIST_forProcessing_SetGuw30_46083_Sca5 = [65011 65012 65021 65022 65031 65032 65041 65042 65051 65052 65061 65062 65071 65072 65081 65082 65091 65092 65101 65102 65111 65112 65121 65122 65131 65132 65141 65142 65151 65152 65161 65162 65171 65172 65181 65182 65191 65192 65201 65202 65211 65212 65221 65222 65231 65232 65241 65242 65251 65252 65261 65262 65271 65272 65281 65282 65291 65292 65301 65302];
+    eqNumberLIST_forCollapseIDAs_Guw30_46083_Sca5 = [6501 6502 6503 6504 6505 6506 6507 6508 6509 6510 6511 6512 6513 6514 6515 6516 6517 6518 6519 6520 6521 6522 6523 6524 6525 6526 6527 6528 6529 6530];
+
+    % ID46123
+    eqNumLIST_forProcessing_SetGuw30_46123_Sca5 = [66011 66012 66021 66022 66031 66032 66041 66042 66051 66052 66061 66062 66071 66072 66081 66082 66091 66092 66101 66102 66111 66112 66121 66122 66131 66132 66141 66142 66151 66152 66161 66162 66171 66172 66181 66182 66191 66192 66201 66202 66211 66212 66221 66222 66231 66232 66241 66242 66251 66252 66261 66262 66271 66272 66281 66282 66291 66292 66301 66302];
+    eqNumberLIST_forCollapseIDAs_Guw30_46123_Sca5 = [6601 6602 6603 6604 6605 6606 6607 6608 6609 6610 6611 6612 6613 6614 6615 6616 6617 6618 6619 6620 6621 6622 6623 6624 6625 6626 6627 6628 6629 6630];
 
 
-
-
+    eqFormatForCollapseList_SetCS = 'PEER-NGA_geoMean';     % scale the records by Sa,geoMean
+    flagForEQFileFormat_SetCS = 2;                          % 1 for scaling to Sa,component and 2 for scaling to Sa,geoMean
 
 
     isProcessMultipleCollapseRuns = true;   % or false
@@ -277,48 +311,40 @@ switch eqListID
         eqListForCollapseIDAs_Name = eqListForCollapseIDAs_Name_SetTest;    eqNumberLIST_forCollapseIDAs = eqNumberLIST_forCollapseIDAs_SetTest;
         eqListForCollapseMSAs_Name = eqListForCollapseMSAs_Name_SetTest;
 
+    
     case 'SetCS_30'
-        % Run site-specific conditional spectra matching 30 GMs
         switch bldgID
+            case 35053
+                eqNumberLIST = eqNumLIST_forProcessing_SetGuw30_35053_Sca5;
+                eqNumberLIST_forCollapseIDAs = eqNumberLIST_forCollapseIDAs_Guw30_35053_Sca5;
+                eqListForCollapseIDAs_Name = 'GMSetGuw30_35053_Sca5';
+            case 35083
+                eqNumberLIST = eqNumLIST_forProcessing_SetGuw30_35083_Sca5;
+                eqNumberLIST_forCollapseIDAs = eqNumberLIST_forCollapseIDAs_Guw30_35083_Sca5;
+                eqListForCollapseIDAs_Name = 'GMSetGuw30_35083_Sca5';
+            case 35123
+                eqNumberLIST = eqNumLIST_forProcessing_SetGuw30_35123_Sca5;
+                eqNumberLIST_forCollapseIDAs = eqNumberLIST_forCollapseIDAs_Guw30_35123_Sca5;
+                eqListForCollapseIDAs_Name = 'GMSetGuw30_35123_Sca5';
             case 46053
-                switch maxScalingTH
-                    case 4
-                        eqNumberLIST = eqNumLIST_forProcessing_SetGuw30_46053_Sca4;
-                        eqFormatForCollapseList = eqFormatForCollapseList_Guw30_46053_Sca4;
-                        flagForEQFileFormat = flagForEQFileFormat_Guw30_46053_Sca4;
-                        eqNumberLIST_forProcessing = eqNumLIST_forProcessing_SetGuw30_46053_Sca4;
-                        eqListForCollapseIDAs_Name = eqListForCollapseIDAs_Name_SetCS_30;
-                        eqNumberLIST_forCollapseIDAs = eqNumberLIST_forCollapseIDAs_Guw30_46053_Sca4;
-
-                    % case 2
-                    %     eqNumberLIST = eqNumLIST_forProcessing_SetGuw30_46053_Sca2;
-                    %     eqFormatForCollapseList = eqFormatForCollapseList_Guw30_46053_Sca2;
-                    %     flagForEQFileFormat = flagForEQFileFormat_Guw30_46053_Sca2;
-                end
-        end 
-
-case 'SetTestCS_02'
-    % Run site-specific conditional spectra matching 30 GMs
-    switch bldgID
-        case 46053
-            switch maxScalingTH
-                case 4
-                    eqNumberLIST = eqNumLIST_forProcessing_SetGuw02_46053_Sca4;
-                    eqFormatForCollapseList = eqFormatForCollapseList_Guw02_46053_Sca4;
-                    flagForEQFileFormat = flagForEQFileFormat_Guw02_46053_Sca4;
-                    eqNumberLIST_forProcessing = eqNumLIST_forProcessing_SetGuw02_46053_Sca4;
-                    eqListForCollapseIDAs_Name = eqListForCollapseIDAs_Name_SetCS_02;
-                    eqNumberLIST_forCollapseIDAs = eqNumberLIST_forCollapseIDAs_Guw02_46053_Sca4;
-
-                    % case 2
-                    %     eqNumberLIST = eqNumLIST_forProcessing_SetGuw30_46053_Sca2;
-                    %     eqFormatForCollapseList = eqFormatForCollapseList_Guw30_46053_Sca2;
-                    %     flagForEQFileFormat = flagForEQFileFormat_Guw30_46053_Sca2;
-            end
-    end 
- 
-    end
-
+                eqNumberLIST = eqNumLIST_forProcessing_SetGuw30_46053_Sca5;
+                eqNumberLIST_forCollapseIDAs = eqNumberLIST_forCollapseIDAs_Guw30_46053_Sca5;
+                eqListForCollapseIDAs_Name = 'GMSetGuw30_46053_Sca5';
+            case 46083
+                eqNumberLIST = eqNumLIST_forProcessing_SetGuw30_46083_Sca5;
+                eqNumberLIST_forCollapseIDAs = eqNumberLIST_forCollapseIDAs_Guw30_46083_Sca5;
+                eqListForCollapseIDAs_Name = 'GMSetGuw30_46083_Sca5';
+            case 46123
+                eqNumberLIST = eqNumLIST_forProcessing_SetGuw30_46123_Sca5;
+                eqNumberLIST_forCollapseIDAs = eqNumberLIST_forCollapseIDAs_Guw30_46123_Sca5;
+                eqListForCollapseIDAs_Name = 'GMSetGuw30_46123_Sca5';
+        end
+        eqNumberLIST_forProcessing = eqNumberLIST;                 eqNumberLIST_forStripes = eqNumberLIST;
+        eqFormatForCollapseList = eqFormatForCollapseList_SetCS;   flagForEQFileFormat = flagForEQFileFormat_SetCS;
+        eqListForCollapseMSAs_Name = eqListForCollapseIDAs_Name;
+end
+    
+    
 %% Simplifying Input structures
 % COMMON inputs
 idaInputs.eqDataFolder =                        fullfile(rootDir, 'OpenSeesProcessingFiles', 'EQs');
@@ -334,6 +360,7 @@ idaInputs.eqNumberLIST =                        eqNumberLIST;
 idaInputs.perturbationForNonConvSingular =      perturbationForNonConvSingular;
 idaInputs.flagForEQFileFormat =                 flagForEQFileFormat;
 idaInputs.periodUsedForScalingGroundMotions =   periodUsedForScalingGroundMotions;
+idaInputs.periodSymbolForPlots =                periodSymbolForPlots;          % 'T_{1}', 'T_{a}' or 'T', for the axis labels
 idaInputs.dampingRatioUsedForSaDef =            dampingRatioUsedForSaDef;
 idaInputs.extraSecondsToRunAnalysis =           extraSecondsToRunAnalysis;
 idaInputs.eqTimeHistoryPreFormatted =           eqTimeHistoryPreFormatted;

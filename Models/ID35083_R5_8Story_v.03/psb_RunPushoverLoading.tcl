@@ -47,7 +47,8 @@ if {$POsolutionAlgorithm == "Cordova"} {
 	#                  tolerance maxIter displayCode
 	# Changed to realtive with 10^-6 based on recomendation of Frank M on 5-3-04
 	# (3-20-16, PSB) Changed to realtive with 10^-5 based on units in mm 
-	test $testTypeForPO 1.0e-04     10         0;
+	# (30-Nov-2026, SKS) Changed to 1.0e-03 from 1.0e-04
+	test $testTypeForPO 1.0e-03     10         0;
 
 	set numItersForPOTop 3
 	set numItersForPOBot 2
@@ -93,7 +94,7 @@ if {$POsolutionAlgorithm == "Cordova"} {
 
 	
 		if {$ok != 0} {
-		test NormDispIncr 1.0e-3 5000 1     ;# increase max number of iterations 
+		test NormDispIncr 1.0e-2 5000 0     ;# increase max number of iterations, (30-Nov-2026, SKS) Changed to 1.0e-02 from 1.0e-03 
 		# test NormUnbalance 1.0e-4 1000 1 2
 		# test RelativeEnergyIncr 1.0e-4 1000 1
 		
@@ -107,7 +108,7 @@ if {$POsolutionAlgorithm == "Cordova"} {
 		set ok [analyze 1 ] 			;# analyse 1 step with new settings
 		#set ans [gets stdin] 		        ;# pauses tcl script
 		algorithm Newton                        ;# restore algorithm to Newton with current stiffness
-		test $testTypeForPO 1.0e-04     10         0;          ;# restore max number of iterations
+		test $testTypeForPO 1.0e-03     10         0;          ;# restore max number of iterations,(30-Nov-2026, SKS) Changed to 1.0e-03 from 1.0e-04
 	}
 		# Save and display current displacement
  

@@ -1,4 +1,4 @@
-function mu_T_LIST = sks_PushoverPlots(analysisType_forPO, runDifferentPushoverPatterns, patternNames, rootFolder, SPO_indexLIST)
+function mu_T_LIST = sks_PushoverPlots(analysisType_forPO, runDifferentPushoverPatterns, patternNames, rootFolder, SPO_indexLIST, cutRatioOfPeakBaseShear)
 % ===============================================
 % (11-Dec-2025) Shivakumar K S, IIT Madras
 % (26-Nov-2026, sks) works for any building and any number of patterns: no hard-coded folder,
@@ -16,6 +16,8 @@ function mu_T_LIST = sks_PushoverPlots(analysisType_forPO, runDifferentPushoverP
 %   patternNames                 - e.g. {'Parabolic Stiffness', 'Parabolic', 'Linear', 'Mode Shape'}
 %   rootFolder                   - ida-spo-msa folder; optional, default = current folder
 %   SPO_indexLIST                - SPO_index of each column; optional, default = 1:numPatterns
+%   cutRatioOfPeakBaseShear      - optional, default 0.8: after the peak, each curve is drawn until V drops to this x Vmax
+%                                  (last point interpolated exactly at that level); 0 = full curves  (01-Dec-2026, sks)
 %                                  (-999 = 'Parabolic Stiffness': DATA_pushover.mat / DATA_allDataForThisSingleRun.mat)
 %
 % Reads, for each SPO_index:
@@ -39,7 +41,9 @@ if numel(patternNames) ~= numPatterns || numel(SPO_indexLIST) ~= numPatterns
     error('%d pattern names and %d SPO_index values given for %d patterns.', numel(patternNames), numel(SPO_indexLIST), numPatterns);
 end
 
-cutRatioOfPeakBaseShear = 0.8;      % pushover curve is shown until base shear drops below 0.8 Vmax after the peak
+if nargin < 6 || isempty(cutRatioOfPeakBaseShear)
+    cutRatioOfPeakBaseShear = 0.8;  % pushover curve is shown until base shear drops to 0.8 Vmax after the peak
+end
 driftCapLimit           = 0.15;     % interstory drift ratio shown is capped at 15%
 axisMarginRatio         = 0.05;     % pushover curves: 5% empty space beyond the largest roof drift and base shear
 
@@ -141,12 +145,18 @@ end
 
 
 function pushoverCurveCut = cutAfterPeak(pushoverCurve, cutRatioOfPeakBaseShear)
-% keeps the curve up to (and including) the first point after the peak where base shear < ratio x Vmax
-[peakBaseShear, peakIndex] = max(pushoverCurve(:, 2));
-dropIndex = find(pushoverCurve(peakIndex+1:end, 2) < cutRatioOfPeakBaseShear * peakBaseShear, 1, 'first');
-if isempty(dropIndex)
-    pushoverCurveCut = pushoverCurve;
-else
-    pushoverCurveCut = pushoverCurve(1:peakIndex + dropIndex, :);
+% keeps the curve up to the first point after the peak where base shear < ratio x Vmax; (01-Dec-2026, sks) that last point
+% is now interpolated to lie exactly at ratio x Vmax, so a big one-step drop (snap-back jump) is not drawn; ratio 0 = full curve
+pushoverCurveCut = pushoverCurve;
+if cutRatioOfPeakBaseShear <= 0
+    return;
 end
+[peakBaseShear, peakIndex] = max(pushoverCurve(:, 2));
+cutLevel  = cutRatioOfPeakBaseShear * peakBaseShear;
+dropIndex = find(pushoverCurve(peakIndex+1:end, 2) < cutLevel, 1, 'first') + peakIndex;   % first point below the cut level
+if isempty(dropIndex)
+    return;
+end
+driftAtCut = interp1(pushoverCurve([dropIndex-1, dropIndex], 2), pushoverCurve([dropIndex-1, dropIndex], 1), cutLevel);
+pushoverCurveCut = [pushoverCurve(1:dropIndex-1, :); driftAtCut, cutLevel];
 end

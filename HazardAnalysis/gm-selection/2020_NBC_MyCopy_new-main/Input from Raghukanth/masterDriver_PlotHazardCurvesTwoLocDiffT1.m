@@ -135,7 +135,7 @@ end
 
 
 %                 HazCur    Sa(Tcond)      UHS      ISResSpec   UHS_ISRes
-runHazardIndex =  [1          1            0          0            0  ];
+runHazardIndex =  [1          0            0          0            0  ];
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

@@ -515,7 +515,7 @@ function [saLevelForEachRun, isCollapsedForEachRun, isSingularForEachRun, ...
         'saLevelForEachRun', 'isCollapsedForEachRun', ...
         'isSingularForEachRun', 'isNonConvForEachRun', ...
         'numSaLevels', 'periodUsedForScalingGroundMotions', ...
-        'maxDriftForEachRun');
+        'maxDriftForEachRun', 'minDriftForEachRun');
 
     periodUsedForScalingGroundMotions = collapseData.periodUsedForScalingGroundMotions;
     maxValidRuns = min(collapseData.numSaLevels, length(collapseData.saLevelForEachRun));
@@ -524,7 +524,7 @@ function [saLevelForEachRun, isCollapsedForEachRun, isSingularForEachRun, ...
     isCollapsedForEachRun = collapseData.isCollapsedForEachRun(1:maxValidRuns);
     isSingularForEachRun  = collapseData.isSingularForEachRun(1:maxValidRuns);
     isNonConvForEachRun   = collapseData.isNonConvForEachRun(1:maxValidRuns);
-    maxMIDRForEachRun     = collapseData.maxDriftForEachRun(1:maxValidRuns);   % raw ratio
+    maxMIDRForEachRun     = max(abs(collapseData.maxDriftForEachRun(1:maxValidRuns)), abs(collapseData.minDriftForEachRun(1:maxValidRuns)));   % raw ratio, peak drift in either direction
 
     % Load RDR and PFA — same file as sks_plot_AllComp_MSA RDR_PDF/PFA_PDF branch
     if exist(msaPlotDataFile, 'file')

@@ -161,9 +161,9 @@ for eqInd = 1:(length(eqNumberLIST))
         if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_PDF')
             plot(maxDriftRatioForPlotPROCLISTC1 * 100, saLevelsForIDAPlotPROCLISTC1, markerTypeLine, 'Color', lineColor);
         elseif strcmp(plotType, 'RDR_PDF')
-            plot(maxResidualDriftRatioForPlotPROCLISTC1 * 100, saLevelsForIDAPlotPROCLISTC1, markerTypeLine, 'Color', lineColor);
+            plot(maxResidualDriftRatioForPlotPROCLISTC1(saLevelsForIDAPlotPROCLISTC1 < 100) * 100, saLevelsForIDAPlotPROCLISTC1(saLevelsForIDAPlotPROCLISTC1 < 100), markerTypeLine, 'Color', lineColor); % real runs only, no line to the artificial 100 g point
         elseif strcmp(plotType, 'PFA_PDF')
-            plot(maxPFAForPlotPROCLISTC1, saLevelsForIDAPlotPROCLISTC1, markerTypeLine, 'Color', lineColor);
+            plot(maxPFAForPlotPROCLISTC1(saLevelsForIDAPlotPROCLISTC1 < 100), saLevelsForIDAPlotPROCLISTC1(saLevelsForIDAPlotPROCLISTC1 < 100), markerTypeLine, 'Color', lineColor); % real runs only, no line to the artificial 100 g point
         end
     else
         saGeoMeanAtOneSec = psb_RetrieveSaGeoMeanValueForAnEQ(eqNumber, 1.0, dampRat, eqSpectraFolder);
@@ -260,33 +260,57 @@ for eqInd = 1:(length(eqNumberLIST))
             if max(maxDriftRatioForPlotPROCLISTC1) >= driftTarget
                 [driftSorted, idx] = sort(maxDriftRatioForPlotPROCLISTC1);
                 saSorted = saLevelsForIDAPlotPROCLISTC1(idx);
-                saValsAtTargetDriftAllComp(pdfIndex, driftIdx) = interp1(driftSorted, saSorted, driftTarget);
+                % collapse counts as exceeding every damage state, so Sa cannot be above the collapse Sa
+                saValsAtTargetDriftAllComp(pdfIndex, driftIdx) = min(interp1(driftSorted, saSorted, driftTarget), collapseLevelCompOne);
+            else
+                % level not reached before collapse: the record exceeds it when it collapses
+                saValsAtTargetDriftAllComp(pdfIndex, driftIdx) = collapseLevelCompOne;
             end
         end
         pdfIndex = pdfIndex + 1;
     end
     if strcmp(plotType, 'RDR_PDF')
+        % The processing adds an artificial last point (Sa = 100 g, response = 100) when no run exists above collapse.
+        % Keep only the real runs, so that the interpolation never goes towards that artificial point.
+        isRealRun         = saLevelsForIDAPlotPROCLISTC1 < 100;
+        residualDriftReal = maxResidualDriftRatioForPlotPROCLISTC1(isRealRun);
+        saLevelsReal      = saLevelsForIDAPlotPROCLISTC1(isRealRun);
         for driftIdx = 1:length(rdrLevels)
             driftTarget = rdrLevels(driftIdx);
-            if max(maxResidualDriftRatioForPlotPROCLISTC1) >= driftTarget
-                [driftSorted, idx] = sort(maxResidualDriftRatioForPlotPROCLISTC1);
-                saSorted = saLevelsForIDAPlotPROCLISTC1(idx);
+            if max(residualDriftReal) >= driftTarget
+                [driftSorted, idx] = sort(residualDriftReal);
+                saSorted = saLevelsReal(idx);
                 [driftUniq, uIdx] = unique(driftSorted, 'first');
                 saUniq = saSorted(uIdx);
-                saValsAtTargetDriftAllComp(pdfIndex, driftIdx) = interp1(driftUniq, saUniq, driftTarget);
+                saAtTarget = interp1(driftUniq, saUniq, driftTarget);
+                % collapse counts as exceeding every damage state, so Sa cannot be above the collapse Sa
+                saValsAtTargetDriftAllComp(pdfIndex, driftIdx) = min(saAtTarget, collapseLevelCompOne);
+            else
+                % level not reached before collapse: the record exceeds it when it collapses
+                saValsAtTargetDriftAllComp(pdfIndex, driftIdx) = collapseLevelCompOne;
             end
         end
         pdfIndex = pdfIndex + 1;
     end
     if strcmp(plotType, 'PFA_PDF')
+        % The processing adds an artificial last point (Sa = 100 g, response = 100) when no run exists above collapse.
+        % Keep only the real runs, so that the interpolation never goes towards that artificial point.
+        isRealRun    = saLevelsForIDAPlotPROCLISTC1 < 100;
+        pfaReal      = maxPFAForPlotPROCLISTC1(isRealRun);
+        saLevelsReal = saLevelsForIDAPlotPROCLISTC1(isRealRun);
         for pfaIdx = 1:length(pfaLevels)
             pfaTarget = pfaLevels(pfaIdx);
-            if max(maxPFAForPlotPROCLISTC1) >= pfaTarget
-                [pfaSorted, idx] = sort(maxPFAForPlotPROCLISTC1);
-                saSorted = saLevelsForIDAPlotPROCLISTC1(idx);
+            if max(pfaReal) >= pfaTarget
+                [pfaSorted, idx] = sort(pfaReal);
+                saSorted = saLevelsReal(idx);
                 [pfaUniq, uIdx] = unique(pfaSorted, 'first');
                 saUniq = saSorted(uIdx);
-                saValsAtTargetPFAAllComp(pdfIndex, pfaIdx) = interp1(pfaUniq, saUniq, pfaTarget);
+                saAtTarget = interp1(pfaUniq, saUniq, pfaTarget);
+                % collapse counts as exceeding every damage state, so Sa cannot be above the collapse Sa
+                saValsAtTargetPFAAllComp(pdfIndex, pfaIdx) = min(saAtTarget, collapseLevelCompOne);
+            else
+                % level not reached before collapse: the record exceeds it when it collapses
+                saValsAtTargetPFAAllComp(pdfIndex, pfaIdx) = collapseLevelCompOne;
             end
         end
         pdfIndex = pdfIndex + 1;
@@ -333,9 +357,9 @@ for eqInd = 1:(length(eqNumberLIST))
         if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_PDF')
             plot(maxDriftRatioForPlotPROCLISTC2 * 100, saLevelsForIDAPlotPROCLISTC2, markerTypeLine, 'Color', lineColor);
         elseif strcmp(plotType, 'RDR_PDF')
-            plot(maxResidualDriftRatioForPlotPROCLISTC2 * 100, saLevelsForIDAPlotPROCLISTC2, markerTypeLine, 'Color', lineColor);
+            plot(maxResidualDriftRatioForPlotPROCLISTC2(saLevelsForIDAPlotPROCLISTC2 < 100) * 100, saLevelsForIDAPlotPROCLISTC2(saLevelsForIDAPlotPROCLISTC2 < 100), markerTypeLine, 'Color', lineColor); % real runs only, no line to the artificial 100 g point
         elseif strcmp(plotType, 'PFA_PDF')
-            plot(maxPFAForPlotPROCLISTC2, saLevelsForIDAPlotPROCLISTC2, markerTypeLine, 'Color', lineColor);
+            plot(maxPFAForPlotPROCLISTC2(saLevelsForIDAPlotPROCLISTC2 < 100), saLevelsForIDAPlotPROCLISTC2(saLevelsForIDAPlotPROCLISTC2 < 100), markerTypeLine, 'Color', lineColor); % real runs only, no line to the artificial 100 g point
         end
     else
         saGeoMeanAtOneSec = psb_RetrieveSaGeoMeanValueForAnEQ(eqNumber, 1.0, dampRat, eqSpectraFolder);
@@ -429,33 +453,57 @@ for eqInd = 1:(length(eqNumberLIST))
             if max(maxDriftRatioForPlotPROCLISTC2) >= driftTarget
                 [driftSorted, idx] = sort(maxDriftRatioForPlotPROCLISTC2);
                 saSorted = saLevelsForIDAPlotPROCLISTC2(idx);
-                saValsAtTargetDriftAllComp(pdfIndex, driftIdx) = interp1(driftSorted, saSorted, driftTarget);
+                % collapse counts as exceeding every damage state, so Sa cannot be above the collapse Sa
+                saValsAtTargetDriftAllComp(pdfIndex, driftIdx) = min(interp1(driftSorted, saSorted, driftTarget), collapseLevelCompTwo);
+            else
+                % level not reached before collapse: the record exceeds it when it collapses
+                saValsAtTargetDriftAllComp(pdfIndex, driftIdx) = collapseLevelCompTwo;
             end
         end
         pdfIndex = pdfIndex + 1;
     end
     if strcmp(plotType, 'RDR_PDF')
+        % The processing adds an artificial last point (Sa = 100 g, response = 100) when no run exists above collapse.
+        % Keep only the real runs, so that the interpolation never goes towards that artificial point.
+        isRealRun         = saLevelsForIDAPlotPROCLISTC2 < 100;
+        residualDriftReal = maxResidualDriftRatioForPlotPROCLISTC2(isRealRun);
+        saLevelsReal      = saLevelsForIDAPlotPROCLISTC2(isRealRun);
         for driftIdx = 1:length(rdrLevels)
             driftTarget = rdrLevels(driftIdx);
-            if max(maxResidualDriftRatioForPlotPROCLISTC2) >= driftTarget
-                [driftSorted, idx] = sort(maxResidualDriftRatioForPlotPROCLISTC2);
-                saSorted = saLevelsForIDAPlotPROCLISTC2(idx);
+            if max(residualDriftReal) >= driftTarget
+                [driftSorted, idx] = sort(residualDriftReal);
+                saSorted = saLevelsReal(idx);
                 [driftUniq, uIdx] = unique(driftSorted, 'first');
                 saUniq = saSorted(uIdx);
-                saValsAtTargetDriftAllComp(pdfIndex, driftIdx) = interp1(driftUniq, saUniq, driftTarget);
+                saAtTarget = interp1(driftUniq, saUniq, driftTarget);
+                % collapse counts as exceeding every damage state, so Sa cannot be above the collapse Sa
+                saValsAtTargetDriftAllComp(pdfIndex, driftIdx) = min(saAtTarget, collapseLevelCompTwo);
+            else
+                % level not reached before collapse: the record exceeds it when it collapses
+                saValsAtTargetDriftAllComp(pdfIndex, driftIdx) = collapseLevelCompTwo;
             end
         end
         pdfIndex = pdfIndex + 1;
     end
     if strcmp(plotType, 'PFA_PDF')
+        % The processing adds an artificial last point (Sa = 100 g, response = 100) when no run exists above collapse.
+        % Keep only the real runs, so that the interpolation never goes towards that artificial point.
+        isRealRun    = saLevelsForIDAPlotPROCLISTC2 < 100;
+        pfaReal      = maxPFAForPlotPROCLISTC2(isRealRun);
+        saLevelsReal = saLevelsForIDAPlotPROCLISTC2(isRealRun);
         for pfaIdx = 1:length(pfaLevels)
             pfaTarget = pfaLevels(pfaIdx);
-            if max(maxPFAForPlotPROCLISTC2) >= pfaTarget
-                [pfaSorted, idx] = sort(maxPFAForPlotPROCLISTC2);
-                saSorted = saLevelsForIDAPlotPROCLISTC2(idx);
+            if max(pfaReal) >= pfaTarget
+                [pfaSorted, idx] = sort(pfaReal);
+                saSorted = saLevelsReal(idx);
                 [pfaUniq, uIdx] = unique(pfaSorted, 'first');
                 saUniq = saSorted(uIdx);
-                saValsAtTargetPFAAllComp(pdfIndex, pfaIdx) = interp1(pfaUniq, saUniq, pfaTarget);
+                saAtTarget = interp1(pfaUniq, saUniq, pfaTarget);
+                % collapse counts as exceeding every damage state, so Sa cannot be above the collapse Sa
+                saValsAtTargetPFAAllComp(pdfIndex, pfaIdx) = min(saAtTarget, collapseLevelCompTwo);
+            else
+                % level not reached before collapse: the record exceeds it when it collapses
+                saValsAtTargetPFAAllComp(pdfIndex, pfaIdx) = collapseLevelCompTwo;
             end
         end
         pdfIndex = pdfIndex + 1;
@@ -474,9 +522,9 @@ for eqInd = 1:(length(eqNumberLIST))
             if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_PDF')
                 plot(maxDriftRatioForPlotPROCLISTC1 * 100, saLevelsForIDAPlotPROCLISTC1, markerTypeLine, 'Color', lineColor);
             elseif strcmp(plotType, 'RDR_PDF')
-                plot(maxResidualDriftRatioForPlotPROCLISTC1 * 100, saLevelsForIDAPlotPROCLISTC1, markerTypeLine, 'Color', lineColor);
+                plot(maxResidualDriftRatioForPlotPROCLISTC1(saLevelsForIDAPlotPROCLISTC1 < 100) * 100, saLevelsForIDAPlotPROCLISTC1(saLevelsForIDAPlotPROCLISTC1 < 100), markerTypeLine, 'Color', lineColor); % real runs only, no line to the artificial 100 g point
             elseif strcmp(plotType, 'PFA_PDF')
-                plot(maxPFAForPlotPROCLISTC1, saLevelsForIDAPlotPROCLISTC1, markerTypeLine, 'Color', lineColor);
+                plot(maxPFAForPlotPROCLISTC1(saLevelsForIDAPlotPROCLISTC1 < 100), saLevelsForIDAPlotPROCLISTC1(saLevelsForIDAPlotPROCLISTC1 < 100), markerTypeLine, 'Color', lineColor); % real runs only, no line to the artificial 100 g point
             end
         else
             if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_PDF')
@@ -538,9 +586,9 @@ for eqInd = 1:(length(eqNumberLIST))
             if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_PDF')
                 plot(maxDriftRatioForPlotPROCLISTC2 * 100, saLevelsForIDAPlotPROCLISTC2, markerTypeLine, 'Color', lineColor);
             elseif strcmp(plotType, 'RDR_PDF')
-                plot(maxResidualDriftRatioForPlotPROCLISTC2 * 100, saLevelsForIDAPlotPROCLISTC2, markerTypeLine, 'Color', lineColor);
+                plot(maxResidualDriftRatioForPlotPROCLISTC2(saLevelsForIDAPlotPROCLISTC2 < 100) * 100, saLevelsForIDAPlotPROCLISTC2(saLevelsForIDAPlotPROCLISTC2 < 100), markerTypeLine, 'Color', lineColor); % real runs only, no line to the artificial 100 g point
             elseif strcmp(plotType, 'PFA_PDF')
-                plot(maxPFAForPlotPROCLISTC2, saLevelsForIDAPlotPROCLISTC2, markerTypeLine, 'Color', lineColor);
+                plot(maxPFAForPlotPROCLISTC2(saLevelsForIDAPlotPROCLISTC2 < 100), saLevelsForIDAPlotPROCLISTC2(saLevelsForIDAPlotPROCLISTC2 < 100), markerTypeLine, 'Color', lineColor); % real runs only, no line to the artificial 100 g point
             end
         else
             if strcmp(plotType, 'MIDR') || strcmp(plotType, 'MIDR_PDF')
@@ -789,7 +837,7 @@ figure(figureNumAllComp)
 hold on
 grid on
 if isConvertToSaKircher == 0
-    titleTemp = sprintf('$\\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{T}_{1} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', periodUsedForScalingGroundMotions);
+    titleTemp = sprintf('$\\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{%s} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', idaInputs.periodSymbolForPlots, periodUsedForScalingGroundMotions);
 else
     titleTemp = axisLabelForSaKircher;
 end
@@ -919,7 +967,7 @@ figure(figureNumControlComp);
 hold on
 grid on
 if isConvertToSaKircher == 0
-    titleTemp = sprintf('$\\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{T}_{1} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', periodUsedForScalingGroundMotions);
+    titleTemp = sprintf('$\\mathrm{Sa}_{\\mathrm{geoM}}(\\mathrm{%s} = %.2f\\,\\mathrm{s})\\,(\\mathrm{g})$', idaInputs.periodSymbolForPlots, periodUsedForScalingGroundMotions);
 else
     titleTemp = axisLabelForSaKircher;
 end

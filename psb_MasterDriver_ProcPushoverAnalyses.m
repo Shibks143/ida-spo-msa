@@ -28,25 +28,36 @@ end
 
 %% Conventional code starts from here
 
-% fileNameLIST = {'ID35123_R5_12Story_v.03'};       % ID35053_R5_5Story_v.03 | ID35083_R5_8Story_v.03 | ID35123_R5_12Story_v.03 | ID46053_R5_5Story_v.04 | ID46083_R5_8Story_v.04 | ID46123_R5_12Story_v.04 
-fileNameLIST = {'ID35053_R5_5Story_v.03'; 'ID35083_R5_8Story_v.03'; 'ID35123_R5_12Story_v.03'; 'ID46053_R5_5Story_v.04'; 'ID46083_R5_8Story_v.04'; 'ID46123_R5_12Story_v.04'};       
+% fileNameLIST = {'ID35053_R5_5Story_v.03'; 'ID46053_R5_5Story_v.04'};              % ID35053_R5_5Story_v.03 | ID35083_R5_8Story_v.03 | ID35123_R5_12Story_v.03 | ID46053_R5_5Story_v.04 | ID46083_R5_8Story_v.04 | ID46123_R5_12Story_v.04 
+ fileNameLIST = {'ID35053_R5_5Story_v.03'; 'ID35083_R5_8Story_v.03'; 'ID35123_R5_12Story_v.03'; 'ID46053_R5_5Story_v.04'; 'ID46083_R5_8Story_v.04'; 'ID46123_R5_12Story_v.04'};       
 
-shearHingeOrNot = 0;                                                            % if there is a shear Hinge then different opensees file is used; using 1 would always work 
-                                                                                % but may not be the fastest in case of haselton-type models with flexural-only hinges
+shearHingeOrNot = 0;                                                                % if there is a shear Hinge then different opensees file is used; using 1 would always work 
+                                                                                    % but may not be the fastest in case of haselton-type models with flexural-only hinges
 
-% (26-Nov-2026, sks) lateral load pattern(s) to push each building with
-pushoverPatternNameLIST = {'Parabolic Stiffness'};                              % 'Parabolic Stiffness' = design-sheet psb_DefinePushoverLoading.tcl as it is in the model folder: IS 1893 W h^2 floor forces split between column lines by column stiffness (original results/file names)
-% pushoverPatternNameLIST = {'Parabolic', 'Linear', 'Mode Shape'};              % patterns from sks_computePushoverPatterns (W h^2, W h, W phi1); results saved as DATA_pushover_<SPO_index>.mat
-                                                                                % a pattern needs MatlabInformation from an earlier run (run 'Parabolic Stiffness' once first)
-allPatternNameLIST = {'Parabolic', 'Linear', 'Mode Shape'};                     % column order of sks_computePushoverPatterns -> SPO_index 1, 2, 3
+% (26-Nov-2026, sks) pushover load patterns to run: any of 'Parabolic Stiffness', 'Parabolic', 'Linear', 'Mode Shape'
+
+% pushoverPatternNameLIST = {'Parabolic Stiffness'};                                % 'Parabolic Stiffness' = design-sheet psb_DefinePushoverLoading.tcl as it is in the model folder: IS 1893 W h^2 floor forces split between column lines by column stiffness (original results/file names)
+pushoverPatternNameLIST = {'Mode Shape'};  %{'Parabolic', 'Linear', 'Mode Shape'};  % patterns from sks_computePushoverPatterns (W h^2, W h, W phi1); results saved as DATA_pushover_<SPO_index>.mat
+                                                                                    % {'Parabolic', 'Linear', 'Mode Shape'};
+
+                                                                                    % a pattern needs MatlabInformation from an earlier run (run 'Parabolic Stiffness' once first)
+allPatternNameLIST = {'Parabolic', 'Linear', 'Mode Shape'};                         % column order of sks_computePushoverPatterns -> SPO_index 1, 2, 3
+
 
 %                          analyze  process  plotEach  combined  defoShape 
-analyzeProcessPlotIndex = [   0        0        0         0          1  ];
+analyzeProcessPlotIndex = [   1        1        1         1          0  ];
                                                                                 % analyze   : run OpenSees pushover (psb_RunMeanAnalysis.tcl) -- slow; set 0 if results already exist
                                                                                 % process   : read OpenSees output files and build processed pushover data
                                                                                 % plotEach  : per-building pushover + max story drift plots; refreshes DATA_pushover.mat
                                                                                 % combined  : combined V and V/Vb,2D plots + summary table (reads DATA_pushover.mat if process = plotEach = 0)
                                                                                 % defoShape : deformed shape at last pushover step
+
+plotCutRatioOfPeakBaseShear = 0.7;                                              % (29-Nov-2026, sks) after the peak, each pushover curve is drawn until V drops to this x Vmax
+                                                                                %   (0 = full curves; 0.8 = FEMA P695 ultimate point); used by the combined plots and (30-Nov-2026)
+                                                                                %   the per-building plot (PlotPushover); Omega and mu_T always use the full curve
+
+printLoadProfiles = 1;                                                          % (27-Nov-2026, sks) 1 = print floor + nodal load profiles of all 4 patterns of each building
+                                                                                %   to the command window and write Output\<analysisType>\PushoverLoadProfiles.xlsx (needs MatlabInformation)
 
 
                                                 
@@ -94,6 +105,17 @@ for buildingIndex = 1:size(fileNameLIST, 1)
         pushoverPatternBuildingLIST{buildingIndex} = sks_computePushoverPatterns(modelFolder, fullfile(baseFolder, 'Output', analysisType_forPO, 'MatlabInformation'));
     end
 
+    % (27-Nov-2026, sks) load profiles of all 4 patterns (Parabolic Stiffness, Parabolic, Linear, Mode Shape): command window + Excel
+    if printLoadProfiles == 1
+        matlabInformationFolder = fullfile(baseFolder, 'Output', analysisType_forPO, 'MatlabInformation');
+        if isfile(fullfile(matlabInformationFolder, 'floorHeightLISTOUT.out')) && isfile(fullfile(matlabInformationFolder, 'eigenVectorOUT.out'))
+            printLoadProfilesOfBuilding(fileName, modelFolder, matlabInformationFolder, ...
+                fullfile(baseFolder, 'Output', analysisType_forPO, 'PushoverLoadProfiles.xlsx'));
+        else
+            warning('Load profiles of %s not printed: MatlabInformation not found (run Parabolic Stiffness once first).', fileName);
+        end
+    end
+
 for patternIndex = 1:numPatterns
     SPO_index = SPO_indexLIST(patternIndex);
     if SPO_index == -999
@@ -109,7 +131,7 @@ if analyzeProcessPlotIndex(1) == 1
     fprintf('Running %i/%i... Building: %s, pattern: %s  \n', buildingIndex, numBuildings, fileName, pushoverPatternNameLIST{patternIndex});
     if SPO_index == -999
         setenv('PUSHOVER_LATERALFORCE_ON_FLOORS', '');      % 'Parabolic Stiffness': psb_RunPushoverIfSpecified.tcl uses the design-sheet psb_DefinePushoverLoading.tcl
-        [pushoverLateralForceOnFloors, loadedNodeLIST, forceOnNodeLIST] = readDesignSheetForceOnFloors(modelFolder);
+        [pushoverLateralForceOnFloors, loadedNodeLIST, forceOnNodeLIST] = sks_readDesignSheetForceOnFloors(modelFolder);
         floorNumLIST = (numel(pushoverLateralForceOnFloors) + 1):-1:2;           % roof first
         fprintf('Lateral force on floors, %s pattern (design sheet, roof first, adds up to 1.0):\n', pushoverPatternNameLIST{patternIndex});
         fprintf('    Floor %2d: %.10f\n', [floorNumLIST; pushoverLateralForceOnFloors']);
@@ -122,10 +144,9 @@ if analyzeProcessPlotIndex(1) == 1
         pushoverLateralForceOnFloors = pushoverPatternBuildingLIST{buildingIndex}(:, SPO_index);
         setenv('PUSHOVER_LATERALFORCE_ON_FLOORS', sprintf('%.10f ', pushoverLateralForceOnFloors));
         floorNumLIST = (numel(pushoverLateralForceOnFloors) + 1):-1:2;           % roof first
-        fprintf('Lateral force on floors, %s pattern (SPO_index = %d, roof first, adds up to 1.0):\n', ...
-            pushoverPatternNameLIST{patternIndex}, SPO_index);
+        fprintf('Lateral force on floors, %s pattern (SPO_index = %d, roof first, adds up to 1.0):\n', pushoverPatternNameLIST{patternIndex}, SPO_index);
         fprintf('    Floor %2d: %.10f\n', [floorNumLIST; pushoverLateralForceOnFloors']);
-        [loadedNodeLIST, forceOnNodeLIST] = splitForceOnFloorsToNodes(pushoverLateralForceOnFloors);
+        [loadedNodeLIST, forceOnNodeLIST] = sks_splitForceOnFloorsToNodes(pushoverLateralForceOnFloors);
         fprintf('Nodal lateral loads, %s pattern (split 1/6, 2/6, 2/6, 1/6 as in psb_RunPushoverIfSpecified.tcl):\n', pushoverPatternNameLIST{patternIndex});
         printPushoverNodalLoads(loadedNodeLIST, forceOnNodeLIST);
 
@@ -150,7 +171,7 @@ end
     
     isPlotStoryPO = 0;                      % This plots the story POs versus story shear and base shear both.  The 
                                             % processors that this calls were fixed and updated by CBH on 6-16-08.
-    storyNumLIST = [2];                     % Stories to plot story PO
+    storyNumLIST = 2;                       % Stories to plot story PO
     
     isPlotPOMaxDriftLevel = analyzeProcessPlotIndex(3); % (3) plotEach: interstory drift ratio vs floor number
     
@@ -170,7 +191,7 @@ if analyzeProcessPlotIndex(2) == 1 || analyzeProcessPlotIndex(3) == 1
     cd psb_MatlabProcessors
     [plotArrayAndBaseShearArray, mu_T] = ProcessAndPlotPushoverAnalyses_proc(analysisType_forPO, isProcessPOAnalysis, poModelType, saTOneForRun_PO, ...
         eqNumber_PO, isPlotPO, plotRoofDriftRatio, maxNumPoints, markerType_PO, lineWidth_PO, isPlotStoryPO, ...
-        storyNumLIST, isPlotPOMaxDriftLevel, determinePeriodBasedDuctility, SPO_index);
+        storyNumLIST, isPlotPOMaxDriftLevel, determinePeriodBasedDuctility, SPO_index, plotCutRatioOfPeakBaseShear);
     cd(baseFolder)
     save(pushoverDataFile);                       % (6-1-16, PSB) store pushover results to plot together; DATA_pushover.mat or DATA_pushover_<SPO_index>.mat
     close all;
@@ -217,37 +238,55 @@ for patternIndex = 1:numPatterns
         patternSuffix = ['_', strrep(pushoverPatternNameLIST{patternIndex}, ' ', '')];   % e.g. _ModeShape
     end
 if numBuildings > 1 && analyzeProcessPlotIndex(4) == 1
-    % Design data per building -- SAME ORDER AS fileNameLIST
-    seismicWeightBuildingLIST   = [116018; 178851; 270588; 112597; 186718; 282616];               % W, 3D building (kN)
-    designBaseShearBuildingLIST = [5866.37; 6410.81; 7189.77; 17431.08; 20772.25; 23780.09];      % Vb, 3D building (kN)
+    % (28-Nov-2026, sks) design data of each 3D building, looked up by building NAME (any subset / order of fileNameLIST works)
+    % (29-Nov-2026, sks) EL load factor = factor on EL in the design load combinations:
+    %   IS 1893:2016       -> 1.5 [1.5(DL +/- EL), 0.9DL +/- 1.5EL]   (v.03 buildings)
+    %   IS 1893 2025 draft -> 1.0 [1.2DL + 1.2IL +/- EL, 1.5DL +/- EL] (v.04 buildings)
+    %   Vb below = code base shear Ah x W WITHOUT the load factor
+    %                         building name               W (kN)    Vb (kN)   EL load factor
+    buildingDesignDataLIST = {'ID35053_R5_5Story_v.03',   116018,    5866.37,   1.5;
+                              'ID35083_R5_8Story_v.03',   178851,    6410.81,   1.5;
+                              'ID35123_R5_12Story_v.03',  270588,    7189.77,   1.5;
+                              'ID46053_R5_5Story_v.04',   112597,   17431.08,   1.0;
+                              'ID46083_R5_8Story_v.04',   186718,   20772.25,   1.0;
+                              'ID46123_R5_12Story_v.04',  282616,   23780.09,   1.0};
+    [isListed, designDataRow] = ismember(fileNameLIST, buildingDesignDataLIST(:, 1));
+    if ~all(isListed)
+        error('No W / Vb in buildingDesignDataLIST for: %s', strjoin(fileNameLIST(~isListed), ', '));
+    end
+    seismicWeightBuildingLIST   = cell2mat(buildingDesignDataLIST(designDataRow, 2));   % W, 3D building (kN), same order as fileNameLIST
+    designBaseShearBuildingLIST = cell2mat(buildingDesignDataLIST(designDataRow, 3));   % Vb, 3D building (kN), same order as fileNameLIST
+    designLoadFactorLIST        = cell2mat(buildingDesignDataLIST(designDataRow, 4));   % factor on EL in the design combinations
     totalMassFrameLIST          = cellfun(@(modelName) sks_readFrameTotalMass(fullfile(baseFolder, 'Models', modelName)), fileNameLIST);   % m, 2D frame (kN-s^2/mm), read from "total mass is" line in each model's tcl
     gravityAccel                = 9810;                                                           % g (mm/s^2)
 
-    designCoeffLIST          = designBaseShearBuildingLIST ./ seismicWeightBuildingLIST;          % Cs = Vb/W = Ah
-    designBaseShearFrameLIST = designCoeffLIST .* totalMassFrameLIST * gravityAccel;              % Vb,2D = Cs x m x g (kN)
+    designCoeffLIST          = designLoadFactorLIST .* designBaseShearBuildingLIST ./ seismicWeightBuildingLIST;   % Cs,D = factor x Vb / W (strength level)
+    designBaseShearFrameLIST = designCoeffLIST .* totalMassFrameLIST * gravityAccel;                               % Vb,2D = Cs,D x m x g (kN): 1.5 Vb for 2016, Vb for 2025 draft
 
     combinedPushoverFolder = fullfile(baseFolder, 'Output', 'combinedPushover');   % all combined pushover figures go here
     sks_plotCombinedPushover(fileNameLIST, pushoverCurveLIST(:, patternIndex), [], plotRoofDriftRatio, lineWidth_PO, ...
-         fullfile(combinedPushoverFolder, ['Pushover_Combined_AllBuildings', patternSuffix]));
+         fullfile(combinedPushoverFolder, ['Pushover_Combined_AllBuildings', patternSuffix]), [], plotCutRatioOfPeakBaseShear);
     overstrengthLIST(:, patternIndex) = sks_plotCombinedPushover(fileNameLIST, pushoverCurveLIST(:, patternIndex), designBaseShearFrameLIST, plotRoofDriftRatio, lineWidth_PO, ...
-        fullfile(combinedPushoverFolder, ['Normalised_BaseShear_by_DesignBaseShear', patternSuffix]));
+        fullfile(combinedPushoverFolder, ['Normalised_BaseShear_by_DesignBaseShear', patternSuffix]), [], plotCutRatioOfPeakBaseShear);
 
     % (21-Nov-2026, sks) Badal & Sinha (2022) Fig. 6 style: V / W,2D with Cs,max and Cs,D marked
     seismicWeightFrameLIST = totalMassFrameLIST * gravityAccel;           % W,2D (kN)
     sks_plotCombinedPushover(fileNameLIST, pushoverCurveLIST(:, patternIndex), seismicWeightFrameLIST, plotRoofDriftRatio, lineWidth_PO, ...
-        fullfile(combinedPushoverFolder, ['Normalised_BaseShear_by_SeismicWeight', patternSuffix]), designCoeffLIST);
+        fullfile(combinedPushoverFolder, ['Normalised_BaseShear_by_SeismicWeight', patternSuffix]), designCoeffLIST, plotCutRatioOfPeakBaseShear);
 
 
     % (22-Nov-2026, sks) both normalization side by side: left V / Vb,2D, right V / W,2D
     sks_plotCombinedPushover(fileNameLIST, pushoverCurveLIST(:, patternIndex), {designBaseShearFrameLIST, seismicWeightFrameLIST}, plotRoofDriftRatio, lineWidth_PO, ...
-        fullfile(combinedPushoverFolder, ['Normalised_BaseShear_by_DesignBaseShear_and_SeismicWeight', patternSuffix]), {[], designCoeffLIST});
+        fullfile(combinedPushoverFolder, ['Normalised_BaseShear_by_DesignBaseShear_and_SeismicWeight', patternSuffix]), {[], designCoeffLIST}, plotCutRatioOfPeakBaseShear);
 
+    % (08-Dec-2026, sks) Cs,D = factor x Vb / W (filled dot in the V / W figure), Cs,max = Vmax / W,2D (open diamond); Omega = Cs,max / Cs,D
+    maxBaseShearCoeffLIST = cellfun(@(curve) max([curve(:, 2); NaN]), pushoverCurveLIST(:, patternIndex)) ./ seismicWeightFrameLIST;   % NaN if a pushover is missing
     fprintf('\nPattern: %s\n', pushoverPatternNameLIST{patternIndex});
-    disp(table(buildingIDLIST, mu_T_LIST(:, patternIndex), overstrengthLIST(:, patternIndex), 'VariableNames', {'buildingID', 'mu_T', 'Omega'}));
+    disp(table(buildingIDLIST, mu_T_LIST(:, patternIndex), designCoeffLIST, maxBaseShearCoeffLIST, overstrengthLIST(:, patternIndex), ...
+        'VariableNames', {'buildingID', 'mu_T', 'Cs_D', 'Cs_max', 'Omega'}));
 else
-    fprintf('\nPattern: %s\n', pushoverPatternNameLIST{patternIndex});
-    disp(table(buildingIDLIST, mu_T_LIST(:, patternIndex), 'VariableNames', {'buildingID', 'mu_T'}));   % single building or combined = 0: print mu_T only
-
+    % fprintf('\nPattern: %s\n', pushoverPatternNameLIST{patternIndex});
+    % disp(table(buildingIDLIST, mu_T_LIST(:, patternIndex), 'VariableNames', {'buildingID', 'mu_T'}));   % single building or combined = 0: print mu_T only
 end
 end % patternIndex
 
@@ -262,12 +301,12 @@ if analyzeProcessPlotIndex(4) == 1 && numPatterns > 1
         for patternIndex = 1:numPatterns
             SPO_index = SPO_indexLIST(patternIndex);
             if SPO_index == -999
-                forceOnFloorsOfPatterns(:, patternIndex) = readDesignSheetForceOnFloors(fullfile(baseFolder, 'Models', fileName));
+                forceOnFloorsOfPatterns(:, patternIndex) = sks_readDesignSheetForceOnFloors(fullfile(baseFolder, 'Models', fileName));
             else
                 forceOnFloorsOfPatterns(:, patternIndex) = pushoverPatternBuildingLIST{buildingIndex}(:, SPO_index);
             end
         end
-        sks_PushoverPlots(analysisType_forPO, forceOnFloorsOfPatterns, pushoverPatternNameLIST, baseFolder, SPO_indexLIST);
+        sks_PushoverPlots(analysisType_forPO, forceOnFloorsOfPatterns, pushoverPatternNameLIST, baseFolder, SPO_indexLIST, plotCutRatioOfPeakBaseShear);
     end
 end
 
@@ -331,41 +370,34 @@ close all;
 end
 
 
-function [forceOnFloors, loadedNodeLIST, forceOnNodeLIST] = readDesignSheetForceOnFloors(modelFolder)
-% (26-Nov-2026, sks) floor sums of the 'load' lines in the design-sheet <modelFolder>\psb_DefinePushoverLoading.tcl
-% (the 'Parabolic Stiffness' pattern), roof first; node 2FFc3 -> floor FF; also the nodal loads themselves
-loadTokens = regexp(fileread(fullfile(modelFolder, 'psb_DefinePushoverLoading.tcl')), '(?m)^\s*load\s+(\d+)\s+([0-9.eE+-]+)', 'tokens');
-loadedNodeLIST  = cellfun(@(token) str2double(token{1}), loadTokens);
-forceOnNodeLIST = cellfun(@(token) str2double(token{2}), loadTokens);
-floorNumOfNode  = floor(loadedNodeLIST / 1000) - 200;                         % 206013 -> floor 6
-forceOnFloors   = accumarray(floorNumOfNode(:) - 1, forceOnNodeLIST(:));      % floor 2 -> row 1
-forceOnFloors   = flipud(forceOnFloors);                                      % roof first
-end
-
-
-function [loadedNodeLIST, forceOnNodeLIST] = splitForceOnFloorsToNodes(pushoverLateralForceOnFloors)
-% (26-Nov-2026, sks) nodal loads exactly as psb_RunPushoverIfSpecified.tcl builds them from PUSHOVER_LATERALFORCE_ON_FLOORS
-% (roof first; equal bays: end column lines 1/(2 x numBays), interior 1/numBays; load at node 2FFc3) - for printing only
-numColumnLines = 4;                                     % 3 bays in all current models (same as in the Tcl file)
-numBays        = numColumnLines - 1;
-columnLineShareLIST = [1/(2*numBays), repmat(1/numBays, 1, numColumnLines - 2), 1/(2*numBays)];   % [1/6 2/6 2/6 1/6]
-numFloors       = numel(pushoverLateralForceOnFloors);
-loadedNodeLIST  = zeros(numFloors * numColumnLines, 1);
-forceOnNodeLIST = zeros(numFloors * numColumnLines, 1);
-for floorIndex = 1:numFloors
-    floorNum = numFloors + 2 - floorIndex;              % roof first
-    for columnLine = 1:numColumnLines
-        nodeIndex = (floorIndex - 1) * numColumnLines + columnLine;
-        loadedNodeLIST(nodeIndex)  = 200000 + floorNum*1000 + columnLine*10 + 3;     % 2FFc3
-        forceOnNodeLIST(nodeIndex) = pushoverLateralForceOnFloors(floorIndex) * columnLineShareLIST(columnLine);
-    end
-end
-end
-
-
 function printPushoverNodalLoads(loadedNodeLIST, forceOnNodeLIST)
 % (26-Nov-2026, sks) prints nodal pushover loads in the psb_DefinePushoverLoading.tcl format
 fprintf('# node    FX      FY   MZ\n');
 fprintf('load\t%d\t%.10f\t0.0\t0.0\n', [loadedNodeLIST(:)'; forceOnNodeLIST(:)']);
 fprintf('# total = %.10f\n', sum(forceOnNodeLIST));
+end
+
+
+function printLoadProfilesOfBuilding(fileName, modelFolder, matlabInformationFolder, excelFile)
+% (27-Nov-2026, sks) floor table and nodal loads of all 4 patterns of one building: printed to the command window and
+% written to excelFile (sheets FloorProfiles and NodalLoads); nodes in the order of psb_RunPushoverIfSpecified.tcl
+patternNameLIST = {'Parabolic Stiffness', 'Parabolic', 'Linear', 'Mode Shape'};
+[pushoverPatternLIST, ~, floorMassLIST, floorHeightLIST, modeShapeLIST] = sks_computePushoverPatterns(modelFolder, matlabInformationFolder);
+[designSheetForceOnFloors, designSheetNodeLIST, designSheetForceOnNodeLIST] = sks_readDesignSheetForceOnFloors(modelFolder);
+
+floorProfileTable = sks_printPushoverLoadProfiles(fileName, pushoverPatternLIST, floorMassLIST, floorHeightLIST, modeShapeLIST, designSheetForceOnFloors);
+
+numNodes = numel(designSheetNodeLIST);
+forceOnNodeLIST = zeros(numNodes, numel(patternNameLIST));
+for patternColumn = 1:size(pushoverPatternLIST, 2)
+    [loadedNodeLIST, forceOnNodeLIST(:, patternColumn + 1)] = sks_splitForceOnFloorsToNodes(pushoverPatternLIST(:, patternColumn));
+end
+[isFoundInDesignSheet, designSheetRow] = ismember(loadedNodeLIST, designSheetNodeLIST);
+if ~all(isFoundInDesignSheet) || numel(loadedNodeLIST) ~= numNodes
+    error('Loaded nodes in psb_DefinePushoverLoading.tcl of %s differ from the 1/6-2/6 split nodes (2FFc3).', fileName);
+end
+forceOnNodeLIST(:, 1) = designSheetForceOnNodeLIST(designSheetRow);   % Parabolic Stiffness, same node order as the other patterns
+
+nodalLoadCell = sks_printPushoverNodalLoadProfiles(fileName, patternNameLIST, loadedNodeLIST, forceOnNodeLIST);
+sks_writePushoverLoadProfilesToExcel(excelFile, floorProfileTable, nodalLoadCell);
 end

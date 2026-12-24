@@ -34,7 +34,7 @@ baseFolder = pwd; baseF = pwd;
 %   whatToDo = '7b.extractSaValForVariousEQs';
 %   whatToDo = '7c.plotUHS_CMS_WithGMPM';
 %  whatToDo = '8.compareOrPlotGroundMotionTH';
- % whatToDo = '9.curtailGroundMotionBasedOnPGA';
+ whatToDo = '9.curtailGroundMotionBasedOnPGA';
 %   whatToDo = '9a.curtailGroundMotionBasedOnPGAForMumbai250';
 %   whatToDo = '9b.curtailGroundMotionBasedOnPGAForMumbai50Remaining';
 %   whatToDo = '9c.curtailGroundMotionBasedOnPGAForMumbai22Remaining';
@@ -129,7 +129,7 @@ baseFolder = pwd; baseF = pwd;
 % whatToDo = '41.scriptBulkDownload';
 % whatToDo = '42.fun_correctInBulk_GMReport';
 % whatToDo = '43.combineMultipleMatFiles';
-whatToDo = '44.sks_extractEigenvalues';  
+% whatToDo = '44.sks_extractEigenvalues';  
 
 
 
@@ -1560,7 +1560,7 @@ cd H:\GM_FEMAP695
 %    exportName = 'responseSpectrumFarFiledFEMAP695_5_95_Loglog_1893_1sec';
 %    exportName = sprintf('resSpecFF_FEMAP695_%i_%i_Loglog_1893_1sec', plotPercentiles(1)*100, plotPercentiles(2)*100);
    exportName = sprintf('resSpecFF_FEMAP695_%i_%i_Linear_1893_1sec_v3', plotPercentiles(1)*100, plotPercentiles(2)*100);
-   hgsave(exportName); % .fig file for Matlab
+   savefig(exportName); % .fig file for Matlab
    print('-depsc', exportName); % .eps file for Linux (LaTeX)
    print('-dmeta', exportName); % .emf file for Windows (MSWORD)
    print('-dpng', exportName); % .png file for small sized files
@@ -1699,7 +1699,7 @@ cd H:\GM_FEMAP695
 
    exportName = sprintf('resSpecFF_FEMAP695_%i_%i_Lin_%s_%iyRP_%ip%isec_v1', plotPercentiles(1)*100, plotPercentiles(2)*100, locConcat, Tr, floor(Tmatch), int8(mod(Tmatch*100, 100)));
 %  exportName = sprintf('resSpecFF_FEMAP695_%i_%i_Log_%s_%iyRP_%ip%isec_v1', plotPercentiles(1)*100, plotPercentiles(2)*100, locConcat, Tr, floor(Tmatch), int8(mod(Tmatch*100, 100)));
-   hgsave(exportName); % .fig file for Matlab
+   savefig(exportName); % .fig file for Matlab
    print('-depsc', exportName); % .eps file for Linux (LaTeX)
    print('-dmeta', exportName); % .emf file for Windows (MSWORD)
    print('-dpng', exportName); % .png file for small sized files
@@ -1919,7 +1919,7 @@ cd H:\GM_FEMAP695
 %    exportName = 'responseSpectrumFarFiledFEMAP695_5_95_Loglog_1893_1sec';
 %    exportName = sprintf('resSpecFF_FEMAP695_%i_%i_Loglog_1893_1sec', plotPercentiles(1)*100, plotPercentiles(2)*100);
    exportName = sprintf('resSpec_%s_FEMAP695_%i_%i_%s_NBCC2020_%ip%isec', GMSuiteName, plotPercentiles(1)*100, plotPercentiles(2)*100, plotType, floor(Tmatch), int8(mod(Tmatch*100, 100)));
-   hgsave(exportName); % .fig file for Matlab
+   savefig(exportName); % .fig file for Matlab
    print('-depsc', exportName); % .eps file for Linux (LaTeX)
    print('-dmeta', exportName); % .emf file for Windows (MSWORD)
    print('-dpng', exportName); % .png file for small sized files
@@ -2200,7 +2200,7 @@ xlim([0 max(periodVectorNEW)]);
     
 cd H:\PrakRuns\Output
    exportName = sprintf('responseSpectrumAgainstGMPM');
-   hgsave(exportName); % .fig file for Matlab
+   savefig(exportName); % .fig file for Matlab
    print('-depsc', exportName); % .eps file for Linux (LaTeX)
    print('-dmeta', exportName); % .emf file for Windows (MSWORD)
 
@@ -2303,32 +2303,44 @@ end
 
     case '9.curtailGroundMotionBasedOnPGA'      
 %% 
-% This saves the files in H:\PrakRuns just to be cautious, I am not pasting these values in final directory.
 % eqNumberLIST_forProcessing_SetC = [120111, 120112, 120121, 120122,	120411, 120412,	120521, 120522,	120611, 120612,	120621, 120622,	120711, 120712,	120721, 120722,	120811, 120812,	120821, 120822,	120911, 120912,	120921, 120922,	121011, 121012,	121021, 121022,	121111, 121112,	121211, 121212,	121221, 121222,	121321, 121322,	121411, 121412,	121421, 121422,	121511, 121512,	121711, 121712];
 % eqNumberLIST_forProcessing_SetD = [120111	120112	120121	120122	120131	120132	120141	120142	120151	120152	120161	120162	120411	120412	120521	120522	120611	120612	120621	120622	120631	120632	120641	120642	120711	120712	120721	120722	120731	120732	120741	120742	120811	120812	120821	120822	120911	120912	120921	120922	120931	120932	121011	121012	121021	121022	121031	121032	121041	121042	121051	121052	121061	121062	121111	121112	121211	121212	121221	121222	121231	121232	121321	121322	121411	121412	121421	121422	121431	121432	121441	121442	121451	121452	121461	121462	121511	121512	121711	121712];
-%    eqLIST = eqNumberLIST_forProcessing_SetC;
-% eqLIST = [880101];
-
-% eqNumLIST_forProcessing_SetGuw30_46053_Sca4 = [80011 80012 80021 80022 80031 80032 80041 80042 ...
-                                            % 80051 80052 80061 80062 80071 80072 80081 80082 ...
-                                            % 80091 80092 80101 80102 80111 80112 80121 80122 ...
-                                            % 80131 80132 80141 80142 80151 80152 80161 80162 ...
-                                            % 80171 80172 80181 80182 80191 80192 80201 80202 ...
-                                            % 80211 80212 80221 80222 80231 80232 80241 80242 ...
-                                            % 80251 80252 80261 80262 80271 80272 80281 80282 ...
-                                            % 80291 80292 80301 80302];
+% eqLIST = eqNumberLIST_forProcessing_SetC;
 
 
-eqNumLIST_forProcessing_SetGuw30_46053_Sca4 = [70011 70012 70021 70022 70031 70032 70041 70042 ...
-    70051 70052 70061 70062 70071 70072 70081 70082 ...
-    70091 70092 70101 70102 70111 70112 70121 70122 ...
-    70131 70132 70141 70142 70151 70152 70161 70162 ...
-    70171 70172 70181 70182 70191 70192 70201 70202 ...
-    70211 70212 70221 70222 70231 70232 70241 70242 ...
-    70251 70252 70261 70262 70271 70272 70281 70282 ...
-    70291 70292 70301 70302];
+% eqNumLIST_forProcessing_SetGuw30_46053_Sca4 = [70011 70012 70021 70022 70031 70032 70041 70042 ...
+                                                % 70051 70052 70061 70062 70071 70072 70081 70082 ...
+                                                % 70091 70092 70101 70102 70111 70112 70121 70122 ...
+                                                % 70131 70132 70141 70142 70151 70152 70161 70162 ...
+                                                % 70171 70172 70181 70182 70191 70192 70201 70202 ...
+                                                % 70211 70212 70221 70222 70231 70232 70241 70242 ...
+                                                % 70251 70252 70261 70262 70271 70272 70281 70282 ...
+                                                % 70291 70292 70301 70302];
+% eqLIST = eqNumLIST_forProcessing_SetGuw30_46053_Sca4;
 
-eqLIST = eqNumLIST_forProcessing_SetGuw30_46053_Sca4;
+
+% ---- Record lists: 30 records x 2 components for each building (max scale factor = 5) ----
+eqNumLIST_forProcessing_SetGuw30_35053_Sca5 = kron(6101:6130, [1 1])*10 + repmat([1 2], 1, 30); % 61011, 61012, ... 61302
+eqNumLIST_forProcessing_SetGuw30_35083_Sca5 = kron(6201:6230, [1 1])*10 + repmat([1 2], 1, 30); % 62011, 62012, ... 62302
+eqNumLIST_forProcessing_SetGuw30_35123_Sca5 = kron(6301:6330, [1 1])*10 + repmat([1 2], 1, 30); % 63011, 63012, ... 63302
+eqNumLIST_forProcessing_SetGuw30_46053_Sca5 = kron(6401:6430, [1 1])*10 + repmat([1 2], 1, 30); % 64011, 64012, ... 64302
+eqNumLIST_forProcessing_SetGuw30_46083_Sca5 = kron(6501:6530, [1 1])*10 + repmat([1 2], 1, 30); % 65011, 65012, ... 65302
+eqNumLIST_forProcessing_SetGuw30_46123_Sca5 = kron(6601:6630, [1 1])*10 + repmat([1 2], 1, 30); % 66011, 66012, ... 66302
+
+% ---- Uncomment ONE building and its folder ----
+% eqLIST = eqNumLIST_forProcessing_SetGuw30_35053_Sca5;   buildingFolder = '35053\UnscaledAccRecord18511';
+% eqLIST = eqNumLIST_forProcessing_SetGuw30_35083_Sca5; buildingFolder = '35083\UnscaledAccRecord18513';
+% eqLIST = eqNumLIST_forProcessing_SetGuw30_35123_Sca5; buildingFolder = '35123\UnscaledAccRecord18518';
+% eqLIST = eqNumLIST_forProcessing_SetGuw30_46053_Sca5; buildingFolder = '46053\UnscaledAccRecord18510';
+% eqLIST = eqNumLIST_forProcessing_SetGuw30_46083_Sca5; buildingFolder = '46083\UnscaledAccRecord18512';
+eqLIST = eqNumLIST_forProcessing_SetGuw30_46123_Sca5; buildingFolder = '46123\UnscaledAccRecord18516';
+
+% ---- Input and output folders (set automatically) ----
+formatFolder = 'E:\StaticDynamicAnalysis\ida-spo-msa\HazardAnalysis\gm-selection\2020_NBC_MyCopy_new-main\GMSelection_format';
+inputFolder  = fullfile(formatFolder, [buildingFolder '_formatted_psb']);
+outputFolder = fullfile(formatFolder, [buildingFolder '_formatted_psb_curtailed']);
+if ~exist(outputFolder, 'dir'); mkdir(outputFolder); end
+
     
 doPlot = 0; % 1- Plot. 0- don't plot. Use 1, when processing smaller number of EQs
 
@@ -2358,11 +2370,9 @@ totalCurtail    = zeros(totNumOfEQs,1);
 for eqIndex = 1:totNumOfEQs
     GMTimeHistory = []; % initiate everytime
     timeArray = [];
-    
-    % cd C:\OpenSeesProcessingFiles\EQs\ORIGINAL_TIME_HISTORIES
-    % cd C:\OpenSeesProcessingFiles\Site-Specifc-Guw_Time_Histories\EQs
-    cd E:\StaticDynamicAnalysis\ida-spo-msa\OpenSeesProcessingFiles\Site-Specifc-Guw_Time_Histories_CY14\OriginalUnscaledGMs\EQs
 
+    cd(inputFolder)  % folder with the full-length, unscaled records (..._formatted_psb)
+    
     eqNumber = eqLIST(eqIndex);
     eqNum(eqIndex) = eqNumber;
 
@@ -2409,8 +2419,7 @@ for eqIndex = 1:totNumOfEQs
     if ((firstTimeIndexOfCurtailedGM < minCurtailFraction * numPoints) && (lastTimeIndexOfCurtailedGM > (1 - minCurtailFraction) * numPoints))
         fprintf('Possible curtailment is too small on either sides. Hence, is not performed. \n');
 
-        % cd H:\PrakRuns
-        cd E:\StaticDynamicAnalysis\ida-spo-msa\OpenSeesProcessingFiles\Site-Specifc-Guw_Time_Histories_CY14\curtailedUnscaledGMs
+        cd(outputFolder)   % folder for the curtailed, unscaled records (..._formatted_psb_curtailed)
         save(sprintf('SortedEQFile_(%i).txt', eqNumber), 'GMTimeHistory', '-ascii');
         save(sprintf('NumPointsFile_(%i).txt', eqNumber), 'numPoints', '-ascii');
         disp(['Files saved as ', fullfile(pwd, sprintf('SortedEQFile_(%i).txt', eqNumber)), ' and ', sprintf('NumPointsFile_(%i).txt', eqNumber)]);
@@ -2465,8 +2474,7 @@ for eqIndex = 1:totNumOfEQs
         xlabel('Time (second) \rightarrow'); ylabel('Ground accelration (g) \rightarrow');
     end
     
-    % cd H:\PrakRuns
-    cd E:\StaticDynamicAnalysis\ida-spo-msa\OpenSeesProcessingFiles\Site-Specifc-Guw_Time_Histories_CY14\curtailedUnscaledGMs
+    cd(outputFolder)   % folder for the curtailed, unscaled records (..._formatted_psb_curtailed)
     save(sprintf('SortedEQFile_(%i).txt', eqNumber), 'curtailedGMTimeHistory', '-ascii');
     save(sprintf('NumPointsFile_(%i).txt', eqNumber), 'curtailedNumPoints', '-ascii');
     disp(['Files saved as ', fullfile(pwd, sprintf('SortedEQFile_(%i).txt', eqNumber)), ' and ', sprintf('NumPointsFile_(%i).txt', eqNumber)]);
@@ -2477,6 +2485,9 @@ for eqIndex = 1:totNumOfEQs
     fprintf('---------------------------------------------- \n');
    
 end
+% ---- Copy the time step files (dt does not change with curtailment) ----
+copyfile(fullfile(inputFolder, 'DtFile_(*).txt'), outputFolder);
+
 % ---- Build and display the table ----
 PGA             = compose('%.2f', PGA);
 PGV             = compose('%.2f', PGV);
@@ -2494,7 +2505,7 @@ writetable(curtailmentTable, fileName);
 
 
 if (doPlot == 1)
-    cd E:\StaticDynamicAnalysis\ida-spo-msa\OpenSeesProcessingFiles\Site-Specifc-Guw_Time_Histories_CY14\curtailedUnscaledGMs
+    cd(outputFolder)   % save the plots with the curtailed records
     saveas(figure(51), 'OriginalGM_AllEQs.png');
     fileName = sprintf('%.0fpctCurtailedGM_AllEQs.png', cutOffFraction * 100);
     saveas(figure(52), fileName);

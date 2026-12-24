@@ -275,8 +275,8 @@ try % Not each GMPMs is defined for all Spectral time periods.
     else%if strcmp(tectonic, ' Interface/Subduction') || strcmp(tectonic, ' Interface')
         Zt  = 0; 
     end
-        Zl = 1; % cascadia
-    [sa_AB03_Sub, sigma_AB03_Sub] = AB_2003_SZ(T1, M_bar, Rjb_bar, Rjb_bar, Zt, Vs30, Zl);
+        Zl = 0; % general (Cascadia correction not applicable to NE India)
+    [sa_AB03_Sub, sigma_AB03_Sub] = AB_2003_SZ(T1, M_bar, 30+50*Zt, Rjb_bar, Zt, Vs30, Zl); % h = 30 km interface, 80 km in-slab
     eps_AB03_Sub = (log(IM_PSHA) - log(sa_AB03_Sub)) / sigma_AB03_Sub;
     
     fprintf('AB03SZ \t %.3f \t\t %.3f \t\t %.3f \t\t\t %.3f \n', T1, sa_AB03_Sub, sigma_AB03_Sub, eps_AB03_Sub);
@@ -285,8 +285,8 @@ catch
     fprintf('Using the recommendations by Kolaj et al. (2019) GMM for 6th NHM. \n');
 
     % (1/3) calculate for 3.0 sec, T_max for ABS03_SZ
-    [sa_AB03_Sub_Tmax, sigma_AB03_Sub_Tmax] = AB_2003_SZ(3.0, M_bar, Rjb_bar, Rjb_bar, Zt, Vs30, Zl); 
-
+    [sa_AB03_Sub_Tmax, sigma_AB03_Sub_Tmax] = AB_2003_SZ(3.0, M_bar, 30+50*Zt, Rjb_bar, Zt, Vs30, Zl); % h = 30 km interface, 80 km in-slab
+    
     % (2/3) find the corresponding ratio from Aea15 (Abrahamson et al., 2016, aka BCH16)
     [sa_BCHydro16_Sub_3s, ~] = bc_hydro_2016_subduction(3, M_bar, Rjb_bar, 0, Vs30, 0, 0);
     [sa_BCHydro16_Sub_T1, ~] = bc_hydro_2016_subduction(T1, M_bar, Rjb_bar, 0, Vs30, 0, 0);
@@ -297,7 +297,8 @@ catch
     sigma_AB03_Sub = sigma_AB03_Sub_Tmax;
     
     eps_AB03_Sub = (log(IM_PSHA) - log(sa_AB03_Sub)) / sigma_AB03_Sub;
-
+    
+    fprintf('AB03SZ \t %.3f \t\t %.3f \t\t %.3f \t\t\t %.3f \n', T1, sa_AB03_Sub, sigma_AB03_Sub, eps_AB03_Sub);
 end
 
 %% Zhao06
@@ -325,19 +326,52 @@ try % Not each GMPMs is defined for all Spectral time periods.
 
     if strcmp(tectonic, 'Crustal')
         FR = 1; SI = 0; SS = 0;
-    elseif strcmp(tectonic, ' Interface/Subduction')
+        [sa_Zhao06, sigma_Zhao06] = Zhao_2006(T1,M_bar,Rjb_bar,10,Vs30,FR,SI,SS,1); % h = 10 km crustal (h <= 15: no depth term)
+    elseif strcmp(tectonic, 'Interface/Subduction')
         FR = 0; SI = 1; SS = 0;
+        [sa_Zhao06, sigma_Zhao06] = Zhao_2006(T1,M_bar,Rjb_bar,30,Vs30,FR,SI,SS,1); % h = 30 km interface
+    elseif strcmp(tectonic, 'In-slab')
+        FR = 0; SI = 0; SS = 1;
+        [sa_Zhao06, sigma_Zhao06] = Zhao_2006(T1,M_bar,Rjb_bar,80,Vs30,FR,SI,SS,1); % h = 80 km slab 
     else 
         FR = 0; SI = 0; SS = 0;
+        [sa_Zhao06, sigma_Zhao06] = Zhao_2006(T1,M_bar,Rjb_bar,10,Vs30,FR,SI,SS,1); % crustal, unspecified mechanism
     end
-    
-    [sa_Zhao06, sigma_Zhao06] = Zhao_2006(T1,M_bar,Rjb_bar,Rjb_bar,Vs30,FR,SI,SS,1);
+
     eps_Zhao06 = (log(IM_PSHA) - log(sa_Zhao06)) / sigma_Zhao06;
-    
+
     fprintf('Zhao06\t %.3f \t\t %.3f \t\t %.3f \t\t\t %.3f \n', T1, sa_Zhao06, sigma_Zhao06, eps_Zhao06);
 catch
-    
+
 end
+
+%% Y97 (Youngs et al. 1997, subduction) added by shivakumar ks, on 27-Nov-2026
+try % Not each GMPMs is defined for all Spectral time periods.
+    % [Sa, sigma] = Youngs_1997_SZ(M, T, r, H, Zt, Zr)
+    % r  = rupture distance (km); H = focal depth (km)
+    % Zt = 0 interface, 1 in-slab; Zr = 1 rock, 0 deep soil; rock coefficients up to 3 s
+    [sa_Y97, sigma_Y97] = Youngs_1997_SZ(M_bar, T1, Rjb_bar, 30+50*strcmp(tectonic,'In-slab'), double(strcmp(tectonic,'In-slab')), double(Vs30 > 360)); % H = 30 km interface, 80 km in-slab
+    eps_Y97 = (log(IM_PSHA) - log(sa_Y97)) / sigma_Y97;
+
+    fprintf('Y97SZ \t %.3f \t\t %.3f \t\t %.3f \t\t\t %.3f \n', T1, sa_Y97, sigma_Y97, eps_Y97);
+catch
+    fprintf('T1 is probably more than the maximum period for GMM, Y97 (3 s). Extrapolating with BCH16 ratio ... \n');
+
+    % (1/3) calculate for 3.0 sec, T_max for Y97 (rock)
+    [sa_Y97_Tmax, sigma_Y97_Tmax] = Youngs_1997_SZ(M_bar, 3.0, Rjb_bar, 30+50*strcmp(tectonic,'In-slab'), double(strcmp(tectonic,'In-slab')), double(Vs30 > 360));
+
+    % (2/3) ratio from BCH16
+    [sa_BCHydro16_Sub_3s, ~] = bc_hydro_2016_subduction(3, M_bar, Rjb_bar, 0, Vs30, 0, 0);
+    [sa_BCHydro16_Sub_T1, ~] = bc_hydro_2016_subduction(T1, M_bar, Rjb_bar, 0, Vs30, 0, 0);
+
+    % (3/3) assign the extrapolated values
+    sa_Y97 = sa_BCHydro16_Sub_T1/sa_BCHydro16_Sub_3s * sa_Y97_Tmax;
+    sigma_Y97 = sigma_Y97_Tmax;
+    eps_Y97 = (log(IM_PSHA) - log(sa_Y97)) / sigma_Y97;
+
+    fprintf('Y97SZ \t %.3f \t\t %.3f \t\t %.3f \t\t\t %.3f \n', T1, sa_Y97, sigma_Y97, eps_Y97);
+end
+
 %% ASK14 added by shivakumar ks, on 29-Aug-2026
 try % Not each GMPMs is defined for all Spectral time periods.
     % Map fault mechanism parameters: Dip angle (delta) and Rake angle (lambda)
@@ -448,6 +482,8 @@ switch GMPM
         epsilon_bar = eps_AB03_Sub;
     case 'Zhao06'
         epsilon_bar = eps_Zhao06;
+    case 'Y97'
+        epsilon_bar = eps_Y97;
     case 'ASK14'
         epsilon_bar = eps_ASK14;
     case 'CY14'
